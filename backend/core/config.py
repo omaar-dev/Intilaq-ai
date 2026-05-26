@@ -47,9 +47,9 @@ class Settings(BaseSettings):
 
       # -- REDIS STREAMS (from your .env)
     redis_stream_video: str = "intilaq:job:video"
-    redis_stream_text: str = "intilaq:job:text"
     redis_stream_notification: str = "intilaq:event:notification"
     redis_stream_document: str = "intilaq:event:document"
+    redis_stream_gemini: str = "intilaq:event:gemini"
     REDIS_CONSUMER_GROUP_NOTIFICATION: str
 
     REDIS_CONSUMER_GROUP_DOCUMENT:str

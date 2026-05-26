@@ -5,4 +5,4 @@ from backend.core.contracts.events.event_envelope import EventEnvelope
 class EmailEventPublisher(ABC):
     @abstractmethod
     async def publish(self, event: EventEnvelope) -> None:
-        raise NotImplementedError
+        raise NotImplementedError("publish method must be implemented")

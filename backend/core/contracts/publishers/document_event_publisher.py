@@ -5,4 +5,4 @@ class DocumentEventPublisher(ABC):
     @abstractmethod
     async def publish (self , event : EventEnvelope) -> None:
 
-        raise NotImplementedError
+        raise NotImplementedError("publish method must be implemented")

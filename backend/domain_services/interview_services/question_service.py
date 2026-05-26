@@ -10,7 +10,7 @@ class InterviewQuestionService(TraceableService):
         self.repo_session = repo_session
 
 
-    async def get_questions(self, session_id: int, user_id: str):
+    async def get_questions(self, session_id: str, user_id: str):
         is_valid = await self.validator.validate_and_sync_session(session_id, user_id)
         if not is_valid:
             return error_response(code=404, error_message="Session not found or unauthorized")
@@ -19,7 +19,7 @@ class InterviewQuestionService(TraceableService):
         questions_only = [q["question"] for q in session["questions"]]
         return success_response(code=200, data={"session_id": session_id, "questions": questions_only})
 
-    async def get_next_question(self, session_id: int, user_id: str):
+    async def get_next_question(self, session_id: str, user_id: str):
         is_valid = await self.validator.validate_and_sync_session(session_id, user_id)
         if not is_valid:
             return error_response(code=404, error_message="Session not found or unauthorized")

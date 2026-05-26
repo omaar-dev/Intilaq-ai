@@ -9,7 +9,7 @@ class InterviewFeedbackService(TraceableService):
         self.gemini_service = gemini_service
         self.repo_answer = repo_answer
 
-    async def get_feedback(self, session_id: int, question_index: int, user_id: str):
+    async def get_feedback(self, session_id: str, question_index: int, user_id: str):
         is_valid = await self.validator.validate_and_sync_session(session_id, user_id)
         if not is_valid:
             return error_response(code=404, error_message="Session not found or unauthorized")

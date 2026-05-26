@@ -1,4 +1,6 @@
+import asyncio
 from datetime import date
+import random
 from typing import Optional
 from fastapi import HTTPException
 import re
@@ -7,12 +9,27 @@ from sklearn.metrics.pairwise import cosine_similarity
 from google.generativeai import GenerativeModel
 import google.generativeai as genai
 from backend.core.base_service import TraceableService
+from backend.utils.rate_limiter import AsyncRateLimiter
+from google.api_core.exceptions import ResourceExhausted
 import httpx
+import json
 class GeminiAIService(TraceableService):
     def __init__(self, api_key: str):
         genai.configure(api_key=api_key)
         self.model = GenerativeModel(model_name="gemini-2.5-flash")
+        self.rate_limiter = AsyncRateLimiter(rate=5, per_seconds=60)
+    def safe_parse(self, text: str):
+        
+        try:
+            return json.loads(text)
+        except:
+            cleaned = text.strip()
 
+            if "```" in cleaned:
+                cleaned = cleaned.split("```")[-1]
+
+            return json.loads(cleaned)
+        
     async def generate_objective(self, job_title: str, years_of_experience: int) -> list:
         system_message = (
             "You are a CV-writing assistant. "
@@ -151,26 +168,47 @@ class GeminiAIService(TraceableService):
             return [line.strip() for line in response.text.split("\n") if line.strip()]
         except Exception as e:
             raise HTTPException(status_code=500, detail=f"Failed to generate volunteering descriptions: {str(e)}")
+        
+        
+    async def generate_interview_questions(
+            self,
+            role: str,
+            level: Optional[str] = None,
+            job_description: Optional[str] = None
+        ) -> list[dict]:
 
-    async def generate_interview_questions(self, role: str, level: Optional[str] = None, job_description: Optional[str] = None) -> str:
-        system_message = (
-        "You are a professional interview assistant specializing in crafting comprehensive and role-specific interview questions. "
-        "Your responsibility is to generate 10 targeted virtual interview questions for the given role. "
-        "If a job description is provided, seamlessly integrate its details to refine the questions. "
-        "Focus on evaluating the candidate's technical skills and expertise relevant to the role. "
-        "Present the questions in a clear and concise numbered list."
-    )
-        if job_description:
-            user = f"Generate interview questions for the role of '{role}' based on the following job description:\n{job_description}"
-        else:
-            user = f"Generate interview questions for the role of '{role}'."
-        prompt = f"System: {system_message}\nHuman: {user}"
+            system_message = (
+                "You are a professional interview assistant specializing in crafting comprehensive and role-specific interview questions. "
+                "Your responsibility is to generate 10 targeted virtual interview questions for the given role. "
+                "If a job description is provided, seamlessly integrate its details to refine the questions. "
+                "Focus on evaluating the candidate's technical skills and expertise relevant to the role. "
+            )
 
-        try:
-            response = await self.model.generate_content_async(prompt)
-            return response.text
-        except Exception as e:
-            return f"An error occurred: {e}"
+            if job_description:
+                user = f"Generate interview questions for the role of '{role}' based on the following job description:\n{job_description}"
+            else:
+                user = f"Generate interview questions for the role of '{role}'."
+
+            format_instruction = """
+                Return the result as a valid JSON array only, with exactly 10 items.
+                Each item must follow this format:
+                {"id": "q1", "question": "..."}
+
+                Rules:
+                - Do not include any explanations or extra text
+                - Do not include numbering like 1,2,3
+                - Do not include markdown or code blocks
+                - Ensure valid JSON format
+                """
+
+            prompt = f"{system_message}\n{user}\n{format_instruction}"
+
+            try:
+                response = await self.model.generate_content_async(prompt)
+                return self.safe_parse(response.text)
+
+            except Exception as e:
+                raise Exception(f"Error generating questions: {str(e)}")
 
     async def generate_questions_for_hr(self, job_name: str, job_level: str, job_requirements: str) -> str:
         system_message = (
@@ -187,30 +225,45 @@ class GeminiAIService(TraceableService):
         except Exception as e:
             raise HTTPException(status_code=500, detail=f"AI generation failed: {str(e)}")
 
-    async def generate_best_answer(self, question: str) -> str:
+    async def generate_best_answer(self, question: str) -> dict:
         system_message = (
             "You are a professional career coach who helps candidates prepare for job interviews. "
             "Based on the question provided, infer the context and generate a strong, short, and confident model answer. "
             "The answer should be no more than 4-5 sentences and must highlight the candidate's strengths and clear thinking."
         )
 
-        prompt = f"System: {system_message}\nHuman: Interview Question: \"{question}\"\nAssistant:"
+        format_instruction = """
+    Return ONLY valid JSON:
+    {"answer": "..."}
 
-        try:
-            response = await self.model.generate_content_async(prompt)
-            return response.text.strip()
+    Rules:
+    - No extra text
+    - No markdown
+    """
 
-        except httpx.HTTPStatusError as e:
-            if e.response.status_code == 429:
-                return (
-                    "⚠️ Gemini API quota exceeded for today (429 Too Many Requests). "
-                    "Please upgrade your plan or wait for the daily reset. "
-                    "More info: https://ai.google.dev/gemini-api/docs/rate-limits"
-                )
-            raise
+        prompt = f"System: {system_message}\nHuman: Interview Question: \"{question}\"\n{format_instruction}"
 
-        except Exception as e:
-            return f"Error generating model answer: {str(e)}"
+        for attempt in range(4):
+            try:
+                await self.rate_limiter.acquire()
+
+                response = await self.model.generate_content_async(prompt)
+
+                parsed = self.safe_parse(response.text)
+
+                return parsed
+
+            except ResourceExhausted:
+                await asyncio.sleep((2 ** attempt) + random.uniform(1,3))
+                continue
+
+            except Exception as e:
+                await asyncio.sleep(2 ** attempt)
+
+        raise Exception(
+            "Gemini failed after 4 retries"
+        )
+
 
     async def generate_feedback(self, user_answer: str, question: str, ideal_answer: str):
             system_message = (

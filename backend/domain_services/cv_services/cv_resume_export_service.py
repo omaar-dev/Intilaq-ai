@@ -68,6 +68,8 @@ class CVResumeExportService:
                     "formats": ["html", "pdf", "docx"],
                 },
             )
+
+            
             
             await self.document_event_publisher.publish(event)
             return success_response(
@@ -81,24 +83,3 @@ class CVResumeExportService:
             
 
 
-
-# async def download_from_gridfs(self, file_id: str, user_id: int):
-#         try:
-#             file_doc = await self.storage.get_file_metadata(file_id)
-#             if not file_doc:
-#                 return error_response(code=404, error_message="File not found")
-
-#             user_id_from_file = str(file_doc.get("metadata", {}).get("user_id"))
-#             if user_id_from_file != str(user_id):
-#                 return error_response(code=403, error_message="You do not have access to this file")
-
-#             content = await self.storage.download_pdf(file_id)
-
-#             return StreamingResponse(
-#                 io.BytesIO(content),
-#                 media_type="application/pdf",
-#                 headers={"Content-Disposition": f"attachment; filename={file_doc.get('filename', 'cv')}.pdf"}
-#             )
-
-#         except Exception as e:
-#             return error_response(code=500, error_message=f"Error fetching resume: {str(e)}")

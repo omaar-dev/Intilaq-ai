@@ -49,7 +49,6 @@ def get_interview_answer_service(
 )-> InterviewAnswerService:
     repo_answer = repo_answer_factory()
     repo_session = repo_session_factory()
-
     return InterviewAnswerService(validator =validator, repo_answer= repo_answer , repo_session=repo_session , whisper_service = whisper_service)
 
 @inject

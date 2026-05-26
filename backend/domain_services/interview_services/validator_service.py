@@ -7,7 +7,7 @@ class InterviewValidatorService:
         self.repo_interview = repo_interview
         self.repo_session = repo_session
 
-    async def validate_and_sync_session(self, session_id: int, user_id: str) -> bool:
+    async def validate_and_sync_session(self, session_id: str, user_id: str) -> bool:
         session = await self.repo_interview.find_session_by_session_id(session_id, user_id)
         if not session:
             return False
@@ -18,3 +18,6 @@ class InterviewValidatorService:
             await self.repo_session.add_user_session_id(user_id, session_id)
 
         return True
+    async def validate_job_data(self, job_data):
+        if not job_data.job_title or not job_data.job_title.strip():
+            raise ValueError("job_title is required")

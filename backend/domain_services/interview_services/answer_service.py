@@ -6,21 +6,23 @@ from backend.data_access.mongo.interview.interview_answer_repository import Inte
 from backend.data_access.redis.session_redis_repository import SessionRedisRepository
 from backend.domain_services.ai_services.whisper_transcriber_service import WhisperTranscriberService
 from backend.core.base_service import TraceableService
-
+from backend.core.contracts.publishers.whisper_event_publisher import WhisperEventPublisher
 class InterviewAnswerService(TraceableService):
     def __init__(
         self,
         validator: InterviewValidatorService,
         repo_answer: InterviewAnswerRepository,
         repo_session: SessionRedisRepository,
-        whisper_service: WhisperTranscriberService
+        whisper_service: WhisperTranscriberService , 
+        whisper_event_publisher : WhisperEventPublisher
     ):
         self.validator = validator
         self.repo_answer = repo_answer
         self.repo_session = repo_session
         self.whisper_service = whisper_service
+        self.whisper_event_publisher = whisper_event_publisher
 
-    async def submit_answer(self, session_id: int, file: UploadFile, user_id: str):
+    async def submit_answer(self, session_id: str, file: UploadFile, user_id: str):
         is_valid = await self.validator.validate_and_sync_session(session_id, user_id)
         if not is_valid:
             return error_response(code=404, error_message="Session not found or unauthorized")

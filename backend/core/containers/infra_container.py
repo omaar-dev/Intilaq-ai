@@ -44,40 +44,40 @@ class InfraContainer(containers.DeclarativeContainer):
         client=mongo_client,
     )
 
-    mongo_interview_questions_db = providers.Singleton(
-        lambda client: client["questions"],
-        client=mongo_client,
-    )
+    # mongo_interview_questions_db = providers.Singleton(
+    #     lambda client: client["questions"],
+    #     client=mongo_client,
+    # )
 
 
-    mongo_interview_answers_db = providers.Singleton(
-        lambda client: client["answers"],
-        client=mongo_client,
-    )
-    mongo_interview_user_home_summary_db = providers.Singleton(
-        lambda client: client["user_home_summary"],
-        client=mongo_client,
-    )
+    # mongo_interview_answers_db = providers.Singleton(
+    #     lambda client: client["answers"],
+    #     client=mongo_client,
+    # )
+    # mongo_interview_user_home_summary_db = providers.Singleton(
+    #     lambda client: client["user_home_summary"],
+    #     client=mongo_client,
+    # )
     
-    mongo_interview_session_results_db = providers.Singleton(
-        lambda client: client["session_results"],
-        client=mongo_client,
-    )
+    # mongo_interview_session_results_db = providers.Singleton(
+    #     lambda client: client["session_results"],
+    #     client=mongo_client,
+    # )
 
     mongo_interview_db = providers.Singleton(
         lambda client: client["interview_db"],
         client=mongo_client,
     )
-    mongo_snapshot_db = providers.Singleton(
-        lambda client : client["cv_snapshots"] ,
-        client = mongo_client
-    )
+    # mongo_snapshot_db = providers.Singleton(
+    #     lambda client : client["cv_db"] ,
+    #     client = mongo_client
+    # )
     mongo_resumes_db = providers.Singleton(
         lambda client: client["resumes_db"],
         client=mongo_client,
     )
-    mongo_user_cv_state_db = providers.Singleton(
-        lambda client: client["user_cv_state"],
+    mongo_user_db = providers.Singleton(
+        lambda client: client["user_db"],
         client=mongo_client,
     )
     hr_video_bucket = providers.Singleton(
@@ -95,7 +95,7 @@ class InfraContainer(containers.DeclarativeContainer):
 
     cv_bucket = providers.Resource(
         init_gridfs,
-        database=mongo_snapshot_db,
+        database=mongo_resumes_db,
     )
 
     redis_client = providers.Singleton(

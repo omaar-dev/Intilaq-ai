@@ -3,6 +3,8 @@ from dependency_injector import containers, providers, resources
 import httpx
 from typing import Optional
 
+from backend.domain_services.ai_services.whisper_transcriber_service import WhisperTranscriberService
+
 class HTTPXClientResource(resources.AsyncResource):
 
     async def init(
@@ -38,6 +40,7 @@ class AIContainer(containers.DeclarativeContainer):
 
     config = providers.Configuration()
 
+
     httpx_client = providers.Resource(
         HTTPXClientResource,
         base_url=config.ai.whisper.url,
@@ -46,6 +49,16 @@ class AIContainer(containers.DeclarativeContainer):
             "max_connections": config.ai.max_connections,
         },
     )
+
+#     httpx_client = providers.Singleton(
+#     httpx.AsyncClient,
+#     base_url=config.ai.whisper.url,
+#     timeout=httpx.Timeout(config.ai.http_timeout),
+#     limits=httpx.Limits(
+#         max_connections=config.ai.max_connections,
+#     ),
+#     transport=httpx.AsyncHTTPTransport(retries=2),
+# )
 
     whisper_sender = providers.Factory(
         lambda client, url: __import__(
@@ -56,11 +69,8 @@ class AIContainer(containers.DeclarativeContainer):
         url=config.ai.whisper.url,
     )
 
-    whisper_transcriber = providers.Factory(
-        lambda client, url: __import__(
-            "backend.domain_services.ai_services.whisper_transcriber_service",
-            fromlist=["WhisperTranscriberService"],
-        ).WhisperTranscriberService(client, url),
+    whisper_transcriber = providers.Singleton(
+        WhisperTranscriberService,
         client=httpx_client,
         url=config.ai.whisper.url,
     )

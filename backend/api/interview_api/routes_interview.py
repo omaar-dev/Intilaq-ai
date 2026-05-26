@@ -26,7 +26,7 @@ async def create_session(
 
 @router.post("/api/sessions/{session_id}/start", tags=["Virtual - Interview"])
 async def start_session(
-    session_id: int,
+    session_id: str,
     user=Depends(get_current_user),
     session_service = Depends(get_interview_session_service)
 ):
@@ -34,7 +34,7 @@ async def start_session(
 
 @router.get("/api/sessions/{session_id}/questions", tags=["Virtual - Interview"])
 async def get_questions(
-    session_id: int,
+    session_id: str,
     user=Depends(get_current_user),
     question_service = Depends(get_interview_question_service)
 ):
@@ -42,7 +42,7 @@ async def get_questions(
 
 @router.get("/api/sessions/{session_id}/questions/next", tags=["Virtual - Interview"])
 async def get_next_question(
-    session_id: int,
+    session_id: str,
     user=Depends(get_current_user),
     question_service = Depends(get_interview_question_service)
 ):
@@ -50,7 +50,7 @@ async def get_next_question(
 
 @router.post("/api/sessions/{session_id}/answers", tags=["Virtual - Interview"])
 async def submit_answer(
-    session_id: int,
+    session_id: str,
     file: UploadFile = File(...),
     user=Depends(get_current_user),
     answer_service = Depends(get_interview_answer_service)
@@ -59,7 +59,7 @@ async def submit_answer(
 
 @router.get("/api/sessions/{session_id}/answers/{question_index}/feedback",tags=["Virtual - Interview"])
 async def get_feedback(
-    session_id: int,
+    session_id: str,
     question_index: int,
     user=Depends(get_current_user),
     feedback_service = Depends(get_interview_feedback_service)
@@ -68,7 +68,7 @@ async def get_feedback(
 
 @router.post("/api/sessions/{session_id}/end", tags=["Virtual - Interview"])
 async def end_session(
-    session_id: int,
+    session_id: str,
     user=Depends(get_current_user),
     score_service = Depends(get_interview_score_service)
 ):
@@ -77,7 +77,7 @@ async def end_session(
 
 @router.get("/api/sessions/{session_id}/score", tags=["Virtual - Interview"])
 async def calculate_score(
-    session_id: int,
+    session_id: str,
     user=Depends(get_current_user),
     score_service = Depends(get_interview_score_service)
 ):

@@ -6,7 +6,7 @@ from backend.core.containers.application_container import ApplicationContainer
 
 @inject
 def provide_cv_snapshot_mongo_db(
-    db = Provide[ApplicationContainer.infra.mongo_snapshot_db]
+    db = Provide[ApplicationContainer.infra.mongo_resumes_db]
 ):
     return db
 
