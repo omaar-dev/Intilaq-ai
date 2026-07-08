@@ -14,7 +14,7 @@ from backend.data_access.postgres.cv.resume_repository import ResumeRepository
 from backend.data_access.postgres.user_repository import UserRepository
 from backend.data_access.mongo.home.home_stats_repository import HomeStatsRepository
 from backend.data_access.mongo.home.interview_session_home_repository import InterviewSessionHomeRepository
-from backend.data_access.mongo.interview.interview_repository import InterviewRepository
+from backend.data_access.mongo.interview.interview_question_repository import InterviewRepository
 from backend.data_access.mongo.interview.interview_answer_repository import InterviewAnswerRepository
 from backend.data_access.mongo.interview.interview_home_summary_repository import InterviewHomeSummaryRepository
 from backend.data_access.mongo.interview.interview_session_result_repository import InterviewSessionResultRepository
@@ -30,6 +30,8 @@ from backend.data_access.mongo.home.gridfs_storage_repository import GridFSStora
 from backend.data_access.mongo.hr.hr_summary_repository import HRSummaryRepository
 from backend.data_access.mongo.home.cv_snapshot_repository import CVSnapshotRepository
 from backend.data_access.mongo.home.user_cv_state_repository import UserCVStateRepository
+from backend.data_access.mongo.interview.interview_session_repository import InterviewSessionRepository
+from backend.data_access.mongo.interview.interview_media_repository import InterviewMediaRepository
 class RepositoriesContainer (containers.DeclarativeContainer):
     infra = providers.DependenciesContainer()
     header_repository_factory = providers.Factory(CVHeaderRepository)
@@ -48,6 +50,8 @@ class RepositoriesContainer (containers.DeclarativeContainer):
     home_stats_repository_factory = providers.Factory(HomeStatsRepository)
     interview_session_home_repository_factory = providers.Factory(InterviewSessionHomeRepository)
     interview_repository_factory = providers.Factory(InterviewRepository , db = infra.mongo_interview_db)
+    interview_session_repository_factory = providers.Factory(InterviewSessionRepository , db = infra.mongo_interview_db)
+    interview_media_repository_factory = providers.Factory(InterviewMediaRepository , db = infra.mongo_media_db)
     interview_answer_repository_factory = providers.Factory(InterviewAnswerRepository , db = infra.mongo_interview_db)
     interview_home_summary_repository_factory = providers.Factory(InterviewHomeSummaryRepository , db  = infra.mongo_interview_db)
     interview_session_result_repository_factory = providers.Factory(InterviewSessionResultRepository , db = infra.mongo_interview_db)

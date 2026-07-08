@@ -44,30 +44,16 @@ class InfraContainer(containers.DeclarativeContainer):
         client=mongo_client,
     )
 
-    # mongo_interview_questions_db = providers.Singleton(
-    #     lambda client: client["questions"],
-    #     client=mongo_client,
-    # )
-
-
-    # mongo_interview_answers_db = providers.Singleton(
-    #     lambda client: client["answers"],
-    #     client=mongo_client,
-    # )
-    # mongo_interview_user_home_summary_db = providers.Singleton(
-    #     lambda client: client["user_home_summary"],
-    #     client=mongo_client,
-    # )
-    
-    # mongo_interview_session_results_db = providers.Singleton(
-    #     lambda client: client["session_results"],
-    #     client=mongo_client,
-    # )
-
     mongo_interview_db = providers.Singleton(
         lambda client: client["interview_db"],
         client=mongo_client,
     )
+
+    mongo_media_db = providers.Singleton(
+        lambda client: client["media_db"],
+        client = mongo_client
+    )
+
     # mongo_snapshot_db = providers.Singleton(
     #     lambda client : client["cv_db"] ,
     #     client = mongo_client
@@ -83,6 +69,10 @@ class InfraContainer(containers.DeclarativeContainer):
     hr_video_bucket = providers.Singleton(
         AsyncIOMotorGridFSBucket,
         db=mongo_hr_db,
+    )
+    interview_media_bucket = providers.Singleton(
+        AsyncIOMotorGridFSBucket,
+        db = mongo_media_db
     )
 
     resumes_bucket = providers.Singleton(

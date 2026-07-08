@@ -1,5 +1,3 @@
-
-
 import json
 from aioredis import Redis
 from backend.core.base_service import TraceableService

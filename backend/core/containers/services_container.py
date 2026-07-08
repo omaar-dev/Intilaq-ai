@@ -4,6 +4,7 @@ from backend.domain_services.cv_services.cv_download_service import CVDownloadSe
 from backend.domain_services.interview_services.validator_service import InterviewValidatorService
 from backend.domain_services.token_services.token_service import TokenService
 from backend.domain_services.token_services.refresh_token_service import RefreshTokenService
+from backend.domain_services.media_services.media_validation_service import MediaValidationService
 
 
 
@@ -33,6 +34,6 @@ class ServicesContainer (containers.DeclarativeContainer):
 
     cv_download_service = providers.Factory(CVDownloadService)
 
-
+    media_service = providers.Factory(MediaValidationService)
 
     

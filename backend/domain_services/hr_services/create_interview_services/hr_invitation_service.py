@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime , timezone
 from backend.core.base_service import TraceableService
 from backend.utils.response_schemas import success_response, error_response
 from backend.data_access.mongo.hr.hr_invitation_repository import HRInvitationRepository
@@ -35,7 +35,7 @@ class HRInvitationService(TraceableService):
         try:
             parsed_date = datetime.strptime(raw_date, "%Y-%m-%d")
         except Exception:
-            parsed_date = datetime.utcnow()
+            parsed_date = datetime.now(timezone.utc),
 
         hr_id = doc.get("hr_id")
 
@@ -53,7 +53,7 @@ class HRInvitationService(TraceableService):
         event = EventEnvelope(
                 event_name="notification.email.interview_invitation",
                 version=1,
-                occurred_at=datetime.utcnow(),
+                occurred_at=datetime.now(timezone.utc),
                 idempotency_key=generate_ulid(),
                 payload={
                     "emails": emails,
@@ -62,7 +62,7 @@ class HRInvitationService(TraceableService):
                     "interview_link": interview_link,
                     "company_field": company_field,
                     "email_description": email_description,
-                    "created_at": datetime.utcnow().isoformat(),
+                    "created_at": datetime.now(timezone.utc).isoformat(),
                 },
             )
 

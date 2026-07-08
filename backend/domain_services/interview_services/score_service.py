@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from backend.core.base_service import TraceableService
 from backend.utils.response_schemas import success_response, error_response
 from backend.domain_services.interview_services.validator_service import InterviewValidatorService
-from backend.data_access.mongo.interview.interview_repository import InterviewRepository
+from backend.data_access.mongo.interview.interview_question_repository import InterviewRepository
 from backend.data_access.mongo.interview.interview_answer_repository import InterviewAnswerRepository
 from backend.data_access.mongo.interview.interview_session_result_repository import InterviewSessionResultRepository
 from backend.data_access.mongo.interview.interview_home_summary_repository import InterviewHomeSummaryRepository

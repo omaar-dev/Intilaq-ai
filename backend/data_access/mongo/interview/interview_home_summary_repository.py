@@ -16,5 +16,7 @@ class InterviewHomeSummaryRepository(TraceableService):
             {"$set": update_data, "$inc": inc_data}
         )
 
+    
+
     async def insert_user_summary(self, data: dict):
         return await self.db["user_home_summary"].insert_one(data)

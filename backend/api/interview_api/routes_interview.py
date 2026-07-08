@@ -57,14 +57,14 @@ async def submit_answer(
 ):
     return await answer_service.submit_answer(session_id, file, user["user_id"])
 
-@router.get("/api/sessions/{session_id}/answers/{question_index}/feedback",tags=["Virtual - Interview"])
+@router.get("/api/sessions/{session_id}/answers/{question_id}/feedback",tags=["Virtual - Interview"])
 async def get_feedback(
     session_id: str,
-    question_index: int,
+    question_id: str,
     user=Depends(get_current_user),
     feedback_service = Depends(get_interview_feedback_service)
 ):
-    return await feedback_service.get_feedback(session_id, question_index, user["user_id"])
+    return await feedback_service.get_feedback(session_id, question_id, user["user_id"])
 
 @router.post("/api/sessions/{session_id}/end", tags=["Virtual - Interview"])
 async def end_session(

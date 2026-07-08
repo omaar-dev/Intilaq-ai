@@ -1,41 +1,102 @@
+from backend.dtos.question_session_dto import QuestionSessionDTO
+from backend.enums.workflow.stage_enum import WorkFlowStageEnum
+from backend.enums.workflow.status_enum import WorkFlowStatusEnum
 from backend.utils.response_schemas import success_response, error_response
 from backend.domain_services.interview_services.validator_service import InterviewValidatorService
 from backend.domain_services.ai_services.gemini_ai_service import GeminiAIService
-from backend.data_access.mongo.interview.interview_answer_repository import InterviewAnswerRepository
+from backend.data_access.mongo.interview.interview_session_repository import InterviewSessionRepository
 from backend.core.base_service import TraceableService
 class InterviewFeedbackService(TraceableService):
-    def __init__(self, validator: InterviewValidatorService, gemini_service: GeminiAIService , repo_answer : InterviewAnswerRepository):
+    def __init__(self, validator: InterviewValidatorService, gemini_service: GeminiAIService , repo_session_interview : InterviewSessionRepository ):
         self.validator = validator
         self.gemini_service = gemini_service
-        self.repo_answer = repo_answer
+        self.repo_session_interview = repo_session_interview
 
-    async def get_feedback(self, session_id: str, question_index: int, user_id: str):
-        is_valid = await self.validator.validate_and_sync_session(session_id, user_id)
-        if not is_valid:
-            return error_response(code=404, error_message="Session not found or unauthorized")
+    async def _validate_session (self , session_id : str , user_id: str):
+            is_valid = await self.validator.validate_and_sync_session(session_id , user_id)
+            if not is_valid:
+              raise ValueError(
+            "Session not found or unauthorized"
+        )
+            return await self.repo_session_interview.get_user_session(
+                session_id=session_id,
+                user_id=user_id,
+            )
+    
+    async def _get_question (self , session_id : str , question_id : str )-> QuestionSessionDTO:
+        return await self.repo_session_interview.get_question(session_id=session_id , question_id=question_id)
 
-        latest_answer = await self.repo_answer.find_latest_answer(session_id, user_id)
-        if not latest_answer:
-            return error_response(code=404, error_message="User answer not found")
+    def _validate_answer(self , question: QuestionSessionDTO):
+        if not question.answer.transcript: 
+            raise ValueError(
+                "Transcript not found."
+            )
+        
+        if not question.best_model_answer:
+            raise ValueError (
+                "Best Model answer not found."
+            )
+        
 
-        session = await self.repo_answer.find_session_by_session_id(session_id, user_id)
-        question_data = session["questions"][question_index]
-        user_answer = latest_answer["answer_text"]
-        ideal_answer = question_data.get("best_model_answer", "N/A")
-        question_text = question_data["question"]
+    
+    async def _generate_feedback ( self , question: QuestionSessionDTO):
+        return await self.gemini_service.generate_feedback(user_answer=question.answer.transcript , question=question.question , ideal_answer=question.best_model_answer)
+    
+    def _calculate_similarity ( self , question: QuestionSessionDTO):
+        return self.gemini_service.analyze_similarity_score(answer=question.answer.transcript , model_answer=question.best_model_answer)
+    
+    def _update_question_evaluation ( self , question: QuestionSessionDTO , feedback: dict , similarity_score : float) : 
+        question.evaluation.strengths = feedback["strengths"]
+        question.evaluation.weaknesses = feedback["weaknesses"]
+        question.evaluation.constructive_feedback = feedback["constructive_feedback"]
+        question.evaluation.similarity_score = similarity_score
+        question.workflow.evaluation.status = (WorkFlowStatusEnum.COMPLETED)
+        question.workflow.current_stage = (WorkFlowStageEnum.SCORE)
+        question.workflow.status = (WorkFlowStatusEnum.PROCESSING)
 
-        feedback = await self.gemini_service.generate_feedback(user_answer, question_text, ideal_answer)
-        similarity_score =  self.gemini_service.analyze_similarity_score(user_answer, ideal_answer)
+    async def _save_question ( self , session_id : str , question: QuestionSessionDTO): 
+        await self.repo_session_interview.save_question(session_id=session_id , question=question)        
 
-        await self.repo_answer.update_answer_feedback(session_id, user_id, question_index, {
-            "feedback": feedback,
-            "similarity_score": similarity_score
-        })
 
-        return success_response(code=200, data={
-            "question": question_text,
-            "user_answer": user_answer,
-            "ideal_answer": ideal_answer,
-            **feedback,
-            "similarity_score": similarity_score
-        })
+    async def get_feedback (self , session_id : str , question_id : str , user_id : str ):
+        try:
+
+            await self._validate_session(session_id = session_id , user_id = user_id)
+
+            question = await self._get_question(question_id=question_id , session_id=session_id)
+
+            self._validate_answers(question)
+
+            similarity_score = self._calculate_similarity(question) 
+
+            feedback = await self._generate_feedback(question)
+         
+            self._update_question_evaluation(question , feedback , similarity_score)
+
+            await self._save_question(session_id=session_id , question=question)
+
+            return success_response(
+                code = 200 ,
+                data={
+                    "question_id ": question.question_id,
+                    "question": question.question,
+                    "user_answer":question.answer.transcript,
+                    "feedback": feedback,
+                    "similarity_score":similarity_score
+                }
+            )
+
+
+        except ValueError as e:
+            return error_response(
+                code= 400,
+                error_message=str(e)
+            ) 
+        except Exception as e:
+            return error_response(
+            code=500,
+            error_message=str(e),
+        )
+
+        
+

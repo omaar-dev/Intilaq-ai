@@ -1,5 +1,5 @@
 from re import S
-from backend.data_access.mongo.interview.interview_repository import InterviewRepository
+from backend.data_access.mongo.interview.interview_question_repository import InterviewRepository
 from backend.data_access.redis.session_redis_repository import SessionRedisRepository
 
 class InterviewValidatorService:

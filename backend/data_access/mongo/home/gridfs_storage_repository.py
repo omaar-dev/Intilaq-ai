@@ -1,10 +1,6 @@
-from typing import Optional, Dict, Any, List
+from typing import Optional
 from motor.motor_asyncio import AsyncIOMotorDatabase, AsyncIOMotorGridFSBucket
 from bson import ObjectId, errors as bson_errors
-from io import BytesIO
-import gzip
-from datetime import datetime
-
 from backend.core.base_service import TraceableService
 
 

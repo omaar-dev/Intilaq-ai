@@ -36,7 +36,7 @@ class EventOutbox(Base):
             OutboxStatus.DISPATCHED,
             OutboxStatus.FAILED,
             name="outbox_status_enum",
-            schema="outbox",   # ✔️ متوافق الآن
+            schema="outbox",   
         ),
         nullable=False,
         default=OutboxStatus.PENDING,
