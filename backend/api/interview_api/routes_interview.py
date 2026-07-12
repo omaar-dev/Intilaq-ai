@@ -11,8 +11,7 @@ from backend.core.providers.domain_providers.interview_providers import (
     get_interview_question_service,
     get_interview_answer_service,
     get_interview_feedback_service,
-    get_interview_score_service
-    
+
 )
 
 router = APIRouter()
@@ -66,19 +65,19 @@ async def get_feedback(
 ):
     return await feedback_service.get_feedback(session_id, question_id, user["user_id"])
 
-@router.post("/api/sessions/{session_id}/end", tags=["Virtual - Interview"])
-async def end_session(
-    session_id: str,
-    user=Depends(get_current_user),
-    score_service = Depends(get_interview_score_service)
-):
-    return await score_service.end_session(session_id, user["user_id"])
+# @router.post("/api/sessions/{session_id}/end", tags=["Virtual - Interview"])
+# async def end_session(
+#     session_id: str,
+#     user=Depends(get_current_user),
+#     score_service = Depends(get_interview_score_service)
+# ):
+#     return await score_service.end_session(session_id, user["user_id"])
 
 
-@router.get("/api/sessions/{session_id}/score", tags=["Virtual - Interview"])
-async def calculate_score(
-    session_id: str,
-    user=Depends(get_current_user),
-    score_service = Depends(get_interview_score_service)
-):
-    return await score_service.calculate_score(session_id, user["user_id"])
+# @router.get("/api/sessions/{session_id}/score", tags=["Virtual - Interview"])
+# async def calculate_score(
+#     session_id: str,
+#     user=Depends(get_current_user),
+#     score_service = Depends(get_interview_score_service)
+# ):
+#     return await score_service.calculate_score(session_id, user["user_id"])

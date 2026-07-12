@@ -9,13 +9,13 @@ from bson import ObjectId
 @dataclass(slots=True)
 class QuestionAnswerDTO: 
 
-    media_type : str  | None
+    media_type : str  | None = None 
 
-    media_id : ObjectId | None 
+    media_id : ObjectId | None = None 
 
-    transcript : str | None 
+    transcript : str | None = None 
     
-    submitted_at : datetime | None 
+    submitted_at : datetime | None = None 
 
 
 

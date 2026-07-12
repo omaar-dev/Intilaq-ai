@@ -46,12 +46,11 @@ class Settings(BaseSettings):
     service_name: str = "my-service"
 
       # -- REDIS STREAMS (from your .env)
-    redis_stream_video: str = "intilaq:job:video"
+    REDIS_STREAM_AI: str = "intilaq:event:whisper"
     redis_stream_notification: str = "intilaq:event:notification"
     redis_stream_document: str = "intilaq:event:document"
-    redis_stream_gemini: str = "intilaq:event:gemini"
     REDIS_CONSUMER_GROUP_NOTIFICATION: str
-
+    REDIS_CONSUMER_GROUP_AI : str
     REDIS_CONSUMER_GROUP_DOCUMENT:str
 
     # # -- CONSUMER GROUP NAMES

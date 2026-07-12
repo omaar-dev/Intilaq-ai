@@ -1,5 +1,10 @@
 from datetime import datetime, timezone
+from bson import ObjectId
 from fastapi import UploadFile
+from backend.dtos.interview_session_dto import InterviewSessionDTO
+from backend.dtos.question_session_dto import QuestionSessionDTO
+from backend.enums.workflow.stage_enum import WorkFlowStageEnum
+from backend.enums.workflow.status_enum import WorkFlowStatusEnum
 from backend.utils.response_schemas import success_response, error_response
 from backend.domain_services.interview_services.validator_service import InterviewValidatorService
 from backend.data_access.redis.session_redis_repository import SessionRedisRepository
@@ -29,7 +34,7 @@ class SubmitInterviewAnswerService(TraceableService):
         self.whisper_event_publisher = whisper_event_publisher
 
     
-    async def _validate_session (self , session_id : str , user_id: str):
+    async def _validate_session (self , session_id : str , user_id: str)-> InterviewSessionDTO:
             is_valid = await self.validator.validate_and_sync_session(session_id , user_id)
             if not is_valid:
               raise ValueError(
@@ -40,22 +45,20 @@ class SubmitInterviewAnswerService(TraceableService):
                 user_id=user_id,
             )
 
-    async def _get_current_question(self , session_id: str , session: dict)-> dict:
+    async def _get_current_question(self , session_id: str , session: InterviewSessionDTO)-> QuestionSessionDTO:
             
             current_index = await self.repo_session.get_current_question_index(session_id)
 
-            questions = session["questions"]
-
-            if current_index < 0 or current_index>=len(questions):
+            if current_index < 0 or current_index>=len(session.questions):
                 raise ValueError("No more questions remaining.")
-            return {
-                "current_index": current_index,
-                "question": questions[current_index],
-            }
+            return (
+                current_index,
+                session.questions[current_index],
+            )
             
 
 
-    async def _validate_media (self , file: UploadFile):
+    async def _validate_media (self , file: UploadFile)-> str:
          await self.media_service.validate(file)
          return ("video" if file.content_type.startswith("video/") else "audio")
     
@@ -64,12 +67,12 @@ class SubmitInterviewAnswerService(TraceableService):
     async def _upload_media(
             self,
             *,
-            session_id,
-            question_id,
-            user_id,
-            media_type,
-            file,
-        ):
+            session_id: str ,
+            question_id: str ,
+            user_id: str ,
+            media_type: str,
+            file: UploadFile,
+        )-> ObjectId:
             return await self.repo_media.upload(
                 file_stream=file.file,
                 filename=file.filename,
@@ -81,15 +84,20 @@ class SubmitInterviewAnswerService(TraceableService):
                 media_type=media_type,
                 content_type=file.content_type,
             )
-    async def _attach_media (self , session_id, question_id, media_type , media_id):
-         await self.repo_session_interview.attach_media(
-              session_id=session_id,
-              question_id=question_id,
-              media_type=media_type,
-              media_id=media_id,
+    async def _update_question_after_upload(self , session_id: str , question: QuestionSessionDTO , media_type: str , media_id): 
+         question.answer.media_type = media_type
+         question.answer.media_id = media_id
 
-         )
-         await self.repo_session_interview.mark_answer_submitted(session_id=session_id , question_id=question_id)
+         question.answer.submitted_at = datetime.now(
+            timezone.utc,
+        )
+         
+         question.workflow.upload.status = (WorkFlowStatusEnum.COMPLETED)
+         question.workflow.current_stage = (WorkFlowStageEnum.TRANSCRIPTION)
+         question.workflow.status = (WorkFlowStatusEnum.PROCESSING)
+         await self.repo_session_interview.save_question(session_id=session_id , question=question)
+
+
 
     async def _publish_event (self , session_id , question_id , user_id , media_id , media_type):
          event = EventEnvelope(
@@ -108,6 +116,9 @@ class SubmitInterviewAnswerService(TraceableService):
          
          await self.whisper_event_publisher.publish(event)
     
+
+
+
     async def _move_pointer(self , session_id , current_index):
         await self.repo_session.add_completed_question(
             session_id,
@@ -128,14 +139,9 @@ class SubmitInterviewAnswerService(TraceableService):
                 user_id=user_id,
             )
 
-            current = await self._get_current_question(
-                session_id=session_id,
-                session=session,
-            )
-
-            current_index = current["current_index"]
-            question = current["question"]
-            question_id = question["question_id"]
+            current_index , question = await self._get_current_question(session_id=session_id , session=session)
+        
+            question_id =question.question_id
 
             media_type = await self._validate_media(file)
 
@@ -147,9 +153,9 @@ class SubmitInterviewAnswerService(TraceableService):
                 file=file,
             )
 
-            await self._attach_media(
+            await self._update_question_after_upload(
                 session_id=session_id,
-                question_id=question_id,
+                question=question,
                 media_type=media_type,
                 media_id=media_id,
             )
@@ -175,7 +181,7 @@ class SubmitInterviewAnswerService(TraceableService):
                     "question_id": question_id,
                     "question_index": current_index,
                     "media_id": str(media_id),
-                    "processing_status": "PENDING",
+                    "processing_status":question.workflow.status.value,
                 },
             )
         

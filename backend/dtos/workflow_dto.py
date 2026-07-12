@@ -1,8 +1,8 @@
 
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
-from backend.enums.workflow.stage_enum import WorkFLowStageEnum
+from backend.enums.workflow.stage_enum import WorkFlowStageEnum
 from backend.enums.workflow.status_enum import WorkFlowStatusEnum
 from backend.dtos.workflow_stages_dto import WorkFlowStageDTO
 
@@ -10,19 +10,19 @@ from backend.dtos.workflow_stages_dto import WorkFlowStageDTO
 @dataclass(slots=True)
 class WorkFlowDTO : 
 
-    status : WorkFlowStatusEnum
+    status : WorkFlowStatusEnum = WorkFlowStatusEnum.PENDING
 
-    current_stage : WorkFLowStageEnum
+    current_stage : WorkFlowStageEnum = WorkFlowStageEnum.GENERATION
 
-    generation : WorkFlowStageDTO 
+    generation : WorkFlowStageDTO  = field(default_factory=WorkFlowStageDTO)
 
-    upload : WorkFlowStageDTO 
+    upload : WorkFlowStageDTO  = field(default_factory=WorkFlowStageDTO)
 
-    transcription : WorkFlowStageDTO
+    transcription : WorkFlowStageDTO= field(default_factory=WorkFlowStageDTO)
 
-    evaluation : WorkFlowStageDTO
+    evaluation : WorkFlowStageDTO= field(default_factory=WorkFlowStageDTO)
 
-    score : WorkFlowStageDTO
+    score : WorkFlowStageDTO= field(default_factory=WorkFlowStageDTO)
 
 
 
@@ -31,7 +31,7 @@ class WorkFlowDTO :
         return cls(
             status  = WorkFlowStatusEnum(document.get("status" , WorkFlowStatusEnum.PENDING)),
 
-            current_stage = WorkFLowStageEnum(document.get("current_stage" , WorkFLowStageEnum.GENERATION)),
+            current_stage = WorkFlowStageEnum(document.get("current_stage" , WorkFlowStageEnum.GENERATION)),
 
             generation = WorkFlowStageDTO.from_document(document.get("generation")or {}),
             

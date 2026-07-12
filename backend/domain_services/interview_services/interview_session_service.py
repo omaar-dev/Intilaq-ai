@@ -3,9 +3,6 @@ import asyncio
 import re
 from backend.core.base_service import TraceableService
 from backend.dtos.interview_session_dto import InterviewSessionDTO
-from backend.dtos.question_answer_dto import QuestionAnswerDTO
-from backend.dtos.question_evaluation_dto import QuestionEvaluationDTO
-from backend.dtos.workflow_dto import WorkFlowDTO
 from backend.enums.workflow.stage_enum import WorkFlowStageEnum
 from backend.dtos.question_session_dto import QuestionSessionDTO
 from backend.enums.workflow.status_enum import WorkFlowStatusEnum
@@ -33,6 +30,19 @@ class InterviewSessionService(TraceableService):
     async def _generate_best_answer(self , question : QuestionSessionDTO)-> str :
         response  = await self.gemini_service.generate_best_answer(question.question) 
         return response ["answer"]
+    async def _generate_questions(self,job_data,) -> list[dict]:
+
+            questions = await self.gemini_service.generate_interview_questions(
+                role=job_data.job_title,
+                level=job_data.level,
+                job_description=job_data.description,
+            )
+
+            if not questions:
+                raise ValueError("No questions generated.")
+
+            return questions
+    
   ## add question_id
     async def _save_generated_answer(self , session_id: str , question: QuestionSessionDTO, answer: str):
         question.best_model_answer = answer
@@ -95,9 +105,6 @@ class InterviewSessionService(TraceableService):
 
     )
 
-
-
-
     async def _build_questions(self , ai_questions : list[dict])-> list[QuestionSessionDTO]:
 
         questions = []
@@ -108,11 +115,8 @@ class InterviewSessionService(TraceableService):
                 question_index=index,
                 question=question["question"],
                 best_model_answer=None,
-                answer=QuestionAnswerDTO,
-                evaluation=QuestionEvaluationDTO,
-                workflow=WorkFlowDTO
             ))
-            return questions
+        return questions
         
     def _build_session (self , session_id: str  , user_id: str , job_data ,questions: list[QuestionSessionDTO])-> InterviewSessionDTO: 
         return InterviewSessionDTO(
@@ -139,7 +143,7 @@ class InterviewSessionService(TraceableService):
         try: 
             ai_questions = await self._generate_questions(job_data=job_data)
 
-            session_id = generate_ulid
+            session_id = generate_ulid()
 
             questions = await self._build_questions(ai_questions=ai_questions)
 

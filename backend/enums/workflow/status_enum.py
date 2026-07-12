@@ -1,8 +1,8 @@
 
 
-from enum import StrEnum
+from enum import Enum
 
-class WorkFlowStatusEnum(StrEnum):
+class WorkFlowStatusEnum(Enum):
 
     PENDING = "PENDING"
 

@@ -14,14 +14,3 @@ class ApplicationContainer(containers.DeclarativeContainer):
     service = providers.Container(ServicesContainer , infra = infra , repos = repos )
     messaging = providers.Container(MessagingContainer,infra=infra)
     
- 
-
-    # # ========= Re-export Infra =========
-    # mongo_hr_db = infra.mongo_hr_db
-    # mongo_interview_db = infra.mongo_interview_db
-    # mongo_resumes_db = infra.mongo_resumes_db
-
-    # hr_video_bucket = infra.hr_video_bucket
-    # resumes_bucket = infra.resumes_bucket
-
-    # redis_client = infra.redis_client

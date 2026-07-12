@@ -1,4 +1,5 @@
 from fastapi import HTTPException
+from pymongo import ASCENDING
 from backend.core.base_service import TraceableService
 from motor.motor_asyncio import AsyncIOMotorDatabase 
 from backend.dtos.question_session_dto import QuestionSessionDTO
@@ -85,28 +86,31 @@ class InterviewSessionRepository(TraceableService):
     async def create_indexes(self):
 
         await self.collection.create_index(
-            "session_id",
+            [("session_id", ASCENDING)],
             unique=True,
+            name="idx_session_id",
         )
 
         await self.collection.create_index(
-            "user_id",
+            [("user_id", ASCENDING)],
+            name="idx_user_id",
         )
-
-        await self.collection.create_index(
-            [
-                ("session_id", 1),
-                ("user_id", 1),
-            ],
-        )
-
         await self.collection.create_index(
             [
-                ("session_id", 1),
-                ("questions.question_id", 1),
+                ("session_id", ASCENDING),
+                ("user_id", ASCENDING),
             ],
+            name="idx_session_user",
+        )
+        await self.collection.create_index(
+            [
+                ("session_id", ASCENDING),
+                ("questions.question_id", ASCENDING),
+            ],
+            name="idx_session_question",
         )
 
+        
     # async def complete_session (self , session_id :str):
     #     return await self.collection.update_one(
     #         {

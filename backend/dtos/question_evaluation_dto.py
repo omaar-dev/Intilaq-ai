@@ -7,10 +7,10 @@ from typing import Any
 
 @dataclass(slots=True)
 class QuestionEvaluationDTO: 
-    strengths : str | None 
-    weaknesses : str | None 
-    constructive_feedback : str | None 
-    similarity_score : float | None 
+    strengths : str | None = None 
+    weaknesses : str | None = None 
+    constructive_feedback : str | None = None 
+    similarity_score : float | None = None 
 
 
 

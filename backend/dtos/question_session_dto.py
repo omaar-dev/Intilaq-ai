@@ -1,6 +1,6 @@
 
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 from backend.dtos.question_answer_dto import QuestionAnswerDTO
 from backend.dtos.question_evaluation_dto import QuestionEvaluationDTO
@@ -15,13 +15,13 @@ class QuestionSessionDTO:
 
     question : str 
 
-    best_model_answer : str | None 
+    best_model_answer : str | None = None  
 
-    answer : QuestionAnswerDTO
+    answer : QuestionAnswerDTO = field(default_factory=QuestionAnswerDTO) 
 
-    evaluation: QuestionEvaluationDTO
+    evaluation: QuestionEvaluationDTO = field(default_factory=QuestionEvaluationDTO)
 
-    workflow : WorkFlowDTO 
+    workflow : WorkFlowDTO = field(default_factory=WorkFlowDTO)
 
     
 

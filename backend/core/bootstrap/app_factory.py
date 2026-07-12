@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from contextlib import asynccontextmanager
 from backend.core.bootstrap.di_setup import make_container
 from backend.core.providers.domain_providers import auth_providers, cv_providers, home_providers, hr_providers, hr_summary_service_provider, interview_providers, refresh_token_provider, token_provider, user_provider
-from backend.core.providers.data_access_providers import cv_providers as data_cv_providers, task_providers
+from backend.core.providers.data_access_providers import cv_providers as data_cv_providers
 from backend.core.providers.data_access_providers import home_providers as data_home_providers
 from backend.core.providers.data_access_providers import hr_providers as data_hr_providers
 from backend.core.providers.data_access_providers import interview_providers as data_interview_providers
@@ -14,8 +14,8 @@ from backend.core.middlewares.performance_logging import PerformanceLoggingMiddl
 from backend.database.models import cv_models, hr_models  # noqa: F401
 from backend.database.models.base import Base
 import sqlalchemy as sa
-from backend.core.providers.data_access_providers.doc_providers import snapshot_repository_provider
 from backend.core.providers.domain_providers import snapshot_builder_provider
+from backend.core.bootstrap.mongo_indexes import initialize
 async def create_tables(container):
     engine = container.infra.sqlalchemy_engine()
     async with engine.begin() as conn:
@@ -28,10 +28,9 @@ async def create_tables(container):
 async def lifespan(app: FastAPI):
     container = app.state.container
     await container.init_resources()
+    await initialize(container)
     app.state.session_factory = container.infra.async_session_factory()
-
     # await create_tables(container)
-    
     try:
         yield
     finally:
@@ -54,9 +53,9 @@ def create_app() -> FastAPI:
                                   data_hr_providers,
                                   data_interview_providers ,
                                 session_providers,
-                                task_providers,
+                                
                                 refresh_token_provider ,
-                                snapshot_repository_provider,
+                                
                                 snapshot_builder_provider,
                                 
 

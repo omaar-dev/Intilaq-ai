@@ -16,7 +16,7 @@ class RedisWhisperEventPublisher(WhisperEventPublisher , TraceableService):
     async def publish (self , event : EventEnvelope):
           await stream_xadd(
                 redis=self.redis ,
-                stream_name=settings.redis_stream_gemini,
+                stream_name=settings.REDIS_STREAM_AI,
                 payload={
                 "event_name": event.event_name,
                 "version": event.version,

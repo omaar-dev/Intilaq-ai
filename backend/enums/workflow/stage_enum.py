@@ -1,8 +1,8 @@
 
-from enum import StrEnum
+from enum import Enum
 
 
-class WorkFlowStageEnum(StrEnum):
+class WorkFlowStageEnum(Enum):
 
     GENERATION = "GENERATION"
 

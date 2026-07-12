@@ -4,11 +4,11 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from backend.enums.workflow.status_enum import WorkFlowStatus
+from backend.enums.workflow.status_enum import WorkFlowStatusEnum
 @dataclass(slots=True)
 class WorkFlowStageDTO:
 
-    status : WorkFlowStatus
+    status : WorkFlowStatusEnum = WorkFlowStatusEnum.PENDING
 
     started_at : datetime | None = None 
 
@@ -21,10 +21,10 @@ class WorkFlowStageDTO:
     @classmethod
     def from_document(cls , document: dict[str , Any])-> "WorkFlowStageDTO":
         return cls (
-            status = WorkFlowStatus(document.get("status" , WorkFlowStatus.PENDING)),
-            started_at = document["started_at"],
-            completed_at = document["completed_at"],
-            error_message = document["error_message"]
+            status = WorkFlowStatusEnum(document.get("status" , WorkFlowStatusEnum.PENDING)),
+            started_at=document.get("started_at"),
+            completed_at=document.get("completed_at"),
+            error_message=document.get("error_message"),
         )
 
     def to_document(self)-> dict[str , Any]:

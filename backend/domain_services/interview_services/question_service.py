@@ -27,7 +27,7 @@ class InterviewQuestionService(TraceableService):
 
         session = await self.repo_session_interview.get_user_session(user_id,session_id)
         current_index = await self.repo_session.get_current_question_index(session_id)
-        if current_index >=len[session.questions]: 
+        if current_index >=len (session.questions): 
              return success_response(code=200, data={"message": "No more questions available."})
 
         question = session.questions[current_index]

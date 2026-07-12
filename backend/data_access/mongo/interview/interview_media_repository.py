@@ -2,6 +2,7 @@ from datetime import datetime , timezone
 from typing import Optional
 from bson import ObjectId
 from motor.motor_asyncio import AsyncIOMotorDatabase, AsyncIOMotorGridFSBucket
+from pymongo import ASCENDING
 
 from backend.core.base_service import TraceableService
 
@@ -129,10 +130,15 @@ class InterviewMediaRepository(TraceableService):
 
     async def create_indexes(self):
 
-        await self.files.create_index(
-            [
-                ("metadata.session_id", 1),
-                ("metadata.question_id", 1),
-            ],
-            name="question_lookup",
-        )
+            await self.files.create_index(
+                [
+                    ("metadata.session_id", ASCENDING),
+                    ("metadata.question_id", ASCENDING),
+                ],
+                name="idx_session_question",
+            )
+
+            await self.files.create_index(
+                [("metadata.user_id", ASCENDING)],
+                name="idx_user",
+            )

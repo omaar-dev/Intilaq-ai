@@ -1,5 +1,5 @@
 # backend/core/containers/infra_container.py
-from dependency_injector import containers, providers, resources
+from dependency_injector import containers, providers
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
 from sqlalchemy.orm import sessionmaker
 from motor.motor_asyncio import AsyncIOMotorClient, AsyncIOMotorGridFSBucket
@@ -46,18 +46,9 @@ class InfraContainer(containers.DeclarativeContainer):
 
     mongo_interview_db = providers.Singleton(
         lambda client: client["interview_db"],
-        client=mongo_client,
-    )
-
-    mongo_media_db = providers.Singleton(
-        lambda client: client["media_db"],
         client = mongo_client
     )
 
-    # mongo_snapshot_db = providers.Singleton(
-    #     lambda client : client["cv_db"] ,
-    #     client = mongo_client
-    # )
     mongo_resumes_db = providers.Singleton(
         lambda client: client["resumes_db"],
         client=mongo_client,
@@ -70,10 +61,10 @@ class InfraContainer(containers.DeclarativeContainer):
         AsyncIOMotorGridFSBucket,
         db=mongo_hr_db,
     )
-    interview_media_bucket = providers.Singleton(
-        AsyncIOMotorGridFSBucket,
-        db = mongo_media_db
-    )
+    interview_bucket = providers.Singleton(
+    lambda database: AsyncIOMotorGridFSBucket(database),
+    database=mongo_interview_db,
+     )
 
     resumes_bucket = providers.Singleton(
         AsyncIOMotorGridFSBucket,
