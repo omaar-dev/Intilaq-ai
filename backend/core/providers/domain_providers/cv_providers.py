@@ -1,9 +1,5 @@
 from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
-# from backend.core.providers.data_access_providers.cv_providers.header_repository_provider import get_header_repository
-# from backend.core.providers.data_access_providers.cv_providers.resume_repository_provider import get_resume_repository
-# from backend.core.providers.data_access_providers.doc_providers.doc_providers import get_resume_html_renderer 
-# from backend.core.providers.data_access_providers.doc_providers.gridfs_repository_provider import get_gridfs_storage
 from backend.core.dependencies.session.postgres import provide_request_postgres_session
 from backend.domain_services.cv_services.cv_download_service import CVDownloadService
 from backend.domain_services.cv_services.cv_objective_service import CVObjectiveService
@@ -135,7 +131,6 @@ def get_resume_export_service(
      resume_repo = resume_repo_factory(db)
      snapshot_repo = snapshot_repo_factory()
      return CVResumeExportService (header_repo=header_repo , resume_repo=resume_repo , snapshot_builder=snapshot_builder , snapshot_repo=snapshot_repo , document_event_publisher=document_event_publisher ,user_cv_state_repo = user_cv_state_repo)
-#     gridfs_storage : GridFSStorageService = Depends(get_gridfs_storage)
 
 @inject 
 async def get_cv_download_service(

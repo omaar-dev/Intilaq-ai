@@ -53,10 +53,10 @@ class InfraContainer(containers.DeclarativeContainer):
         lambda client: client["resumes_db"],
         client=mongo_client,
     )
-    mongo_user_db = providers.Singleton(
-        lambda client: client["user_db"],
-        client=mongo_client,
-    )
+    # mongo_user_db = providers.Singleton(
+    #     lambda client: client["user_db"],
+    #     client=mongo_client,
+    # )
     hr_video_bucket = providers.Singleton(
         AsyncIOMotorGridFSBucket,
         db=mongo_hr_db,
@@ -67,10 +67,9 @@ class InfraContainer(containers.DeclarativeContainer):
      )
 
     resumes_bucket = providers.Singleton(
-        AsyncIOMotorGridFSBucket,
-        db=mongo_resumes_db,
+        lambda database: AsyncIOMotorGridFSBucket(database),
+        database=mongo_resumes_db,
     )
-
     async def init_gridfs(database):
         return AsyncIOMotorGridFSBucket(database)
 

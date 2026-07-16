@@ -31,4 +31,12 @@ class CVSnapshotRepository :
 
 
    
-    
+    async def get_latest_snapshot(
+                self,
+                user_id: int,
+            ) -> dict | None:
+
+                return await self.collection.find_one(
+                    {"user_id": user_id},
+                    sort=[("created_at", -1)],
+                )

@@ -1,16 +1,12 @@
 from fastapi import APIRouter, Depends, UploadFile, File
 from backend.schemas.interview_schema import JobData
 from backend.core.providers.domain_providers.user_provider import get_current_user
-# from backend.domain_services.interview_services.session_service import InterviewSessionService
-# from backend.domain_services.interview_services.question_service import InterviewQuestionService
-# from backend.domain_services.interview_services.answer_service import InterviewAnswerService
-# from backend.domain_services.interview_services.feedback_service import InterviewFeedbackService
-# from backend.domain_services.interview_services.score_service import InterviewScoreService
 from backend.core.providers.domain_providers.interview_providers import (
     get_interview_session_service,
     get_interview_question_service,
     get_interview_answer_service,
     get_interview_feedback_service,
+    get_interview_score_service
 
 )
 
@@ -65,19 +61,19 @@ async def get_feedback(
 ):
     return await feedback_service.get_feedback(session_id, question_id, user["user_id"])
 
-# @router.post("/api/sessions/{session_id}/end", tags=["Virtual - Interview"])
-# async def end_session(
-#     session_id: str,
-#     user=Depends(get_current_user),
-#     score_service = Depends(get_interview_score_service)
-# ):
-#     return await score_service.end_session(session_id, user["user_id"])
+@router.post("/api/sessions/{session_id}/end", tags=["Virtual - Interview"])
+async def end_session(
+    session_id: str,
+    user=Depends(get_current_user),
+    score_service = Depends(get_interview_score_service)
+):
+    return await score_service.end_session(session_id, user["user_id"])
 
 
-# @router.get("/api/sessions/{session_id}/score", tags=["Virtual - Interview"])
-# async def calculate_score(
-#     session_id: str,
-#     user=Depends(get_current_user),
-#     score_service = Depends(get_interview_score_service)
-# ):
-#     return await score_service.calculate_score(session_id, user["user_id"])
+@router.get("/api/sessions/{session_id}/score", tags=["Virtual - Interview"])
+async def calculate_score(
+    session_id: str,
+    user=Depends(get_current_user),
+    score_service = Depends(get_interview_score_service)
+):
+    return await score_service.calculate_score(session_id, user["user_id"])

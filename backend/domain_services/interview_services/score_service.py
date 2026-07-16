@@ -1,134 +1,225 @@
 from datetime import datetime, timezone
-
 from backend.core.base_service import TraceableService
+from backend.dtos.interview_session_dto import InterviewSessionDTO
+from backend.dtos.question_score_dto import QuestionScoreDTO
+from backend.dtos.session_summary_dto import SessionSummaryDTO
+from backend.dtos.user_dashboard_dto import UserDashboardDto
 from backend.utils.response_schemas import success_response, error_response
 from backend.domain_services.interview_services.validator_service import InterviewValidatorService
-from backend.data_access.mongo.interview.interview_question_repository import InterviewRepository
-from backend.data_access.mongo.interview.interview_answer_repository import InterviewAnswerRepository
-from backend.data_access.mongo.interview.interview_session_result_repository import InterviewSessionResultRepository
-from backend.data_access.mongo.interview.interview_home_summary_repository import InterviewHomeSummaryRepository
-
+from backend.data_access.mongo.interview.interview_session_repository import InterviewSessionRepository
+from backend.data_access.mongo.interview.interview_user_dashboard import InterviewUserDashboard
+from backend.dtos.session_score_dto import SessionScoreDTO
 class InterviewScoreService(TraceableService):
-    def __init__(self, validator: InterviewValidatorService, repo_interview: InterviewRepository , repo_answer : InterviewAnswerRepository , repo_session_result : InterviewSessionResultRepository , repo_user_home_summary: InterviewHomeSummaryRepository):
+    def __init__(self, validator: InterviewValidatorService, repo_session_interview: InterviewSessionRepository , repo_user_dashboard : InterviewUserDashboard):
         self.validator = validator
-        self.repo_interview = repo_interview
-        self.repo_answer = repo_answer
-        self.repo_session_result = repo_session_result
-        self.repo_user_home_summary = repo_user_home_summary
+        self.repo_session_interview = repo_session_interview
+        self.repo_user_dashboard = repo_user_dashboard
+        
 
-    async def calculate_score(self, session_id: int, user_id: str):
-        is_valid = await self.validator.validate_and_sync_session(session_id, user_id)
-        if not is_valid:
-            return error_response(code=404, error_message="Session not found or unauthorized")
+    async def calculate_score(self,session_id: str,user_id: str,):
+            try:
 
-        answers = await self.repo_answer.get_all_answers_with_scores(session_id, user_id)
-        if not answers:
-            return error_response(code=404, error_message="No answers with scores found for this session")
+                session = await self.validator.validate_and_sync_session(
+                    session_id=session_id,
+                    user_id=user_id,
+                )
 
-        scores = []
-        question_scores = []
+                question_scores: list[QuestionScoreDTO] = []
+                total_score = 0.0
 
-        for ans in answers:
-            score = ans.get("similarity_score", 0)
-            question_index = ans.get("question_index", -1)
-            scores.append(score)
-            question_scores.append({
-                "question_index": question_index,
-                "score": round(score, 2)
-            })
+                for question in session.questions:
 
-        total_score = sum(scores)
-        max_score = len(scores) * 10
-        final_score = (total_score / max_score) * 100
+                    if question.score is None:
+                        continue
 
-        return success_response(code=200, data={
-            "session_id": session_id,
-            "answered_questions": len(scores),
-            "final_score": round(final_score, 2),
-            "question_scores": question_scores
-        })
+                    total_score += question.score
 
-    async def end_session(self, session_id: int, user_id: str):
-        is_valid = await self.validator.validate_and_sync_session(session_id, user_id)
-        if not is_valid:
-            return error_response(code=404, error_message="Session not found or unauthorized")
+                    question_scores.append(
+                        QuestionScoreDTO(
+                            question_index=question.question_index,
+                            score=round(question.score, 2),
+                        )
+                    )
 
-        answers = await self.repo_answer.get_all_answers_with_scores(session_id, user_id)
-        if not answers:
-            return error_response(code=404, error_message="No answers with scores found for this session")
+                answered_questions = len(question_scores)
 
-        scores = [ans.get("similarity_score", 0) for ans in answers]
-        if not scores:
-            return error_response(code=404, error_message="No similarity scores found")
+              
 
-        total_score = sum(scores)
-        max_score = len(scores) * 10
-        final_score = (total_score / max_score) * 100
-        answered_questions = len(scores)
+                if answered_questions == 0:
+                    return error_response(
+                        code=404,
+                        error_message="No evaluated questions found.",
+                    )
 
-        await self.repo_session_result.save_session_result({
-            "session_id": session_id,
-            "user_id": user_id,
-            "final_score": round(final_score, 2),
-            "total_questions": max_score // 10,
-            "answered_questions": answered_questions,
-            "accuracy": round((total_score / (answered_questions * 10)) * 100, 2),
-            "status": "ended",
-            "ended_at": datetime.now(timezone.utc)
-        })
+                max_score = answered_questions * 10
 
-        session = await self.repo_interview.find_session_by_session_id(session_id, user_id)
-        if not session:
-            return error_response(code=404, error_message="Session data not found")
+                final_score = round(
+                    (total_score / max_score) * 100,
+                    2,
+                )
 
-        existing_summary = await self.repo_user_home_summary.find_user_summary(user_id)
+                session_score = SessionScoreDTO(
+                    session_id=session.session_id,
+                    answered_questions=answered_questions,
+                    final_score=final_score,
+                    question_scores=question_scores,
+                )
 
-        if existing_summary:
-            new_total_interviews = existing_summary["total_interviews"] + 1
-            new_total_answers = existing_summary["total_answers"] + len(scores)
-            new_avg_score = (
-                (existing_summary["avg_score"] * existing_summary["total_interviews"]) + final_score
-            ) / new_total_interviews
-            new_accuracy = (
-                (existing_summary["accuracy"] * existing_summary["total_answers"]) + sum(scores)
-            ) / new_total_answers
+                return success_response(
+                    code=200,
+                    data=session_score.to_document(),
+                )
 
-            await self.repo_user_home_summary.update_user_summary(
-                user_id=user_id,
-                update_data={
-                    "avg_score": round(new_avg_score, 2),
-                    "accuracy": round(new_accuracy, 2),
-                    "last_session": {
-                        "session_id": session_id,
-                        "job_title": session.get("job_title", "N/A"),
-                        "final_score": round(final_score, 2),
-                        "ended_at": datetime.now(timezone.utc)
-                    },
-                    "updated_at": datetime.now(timezone.utc)
-                },
-                inc_data={
-                    "total_interviews": 1,
-                    "total_answers": len(scores)
-                }
-            )
-        else:
-            await self.repo_user_home_summary.insert_user_summary({
-                "user_id": user_id,
-                "total_interviews": 1,
-                "total_answers": len(scores),
-                "avg_score": round(final_score, 2),
-                "accuracy": round(sum(scores) / len(scores), 2),
-                "last_session": {
-                    "session_id": session_id,
-                    "job_title": session.get("job_title", "N/A"),
-                    "final_score": round(final_score, 2),
-                    "ended_at": datetime.now(timezone.utc)
-                },
-                "updated_at": datetime.now(timezone.utc)
-            })
+            except ValueError as e:
+                return error_response(
+                    code=404,
+                    error_message=str(e),
+                )
 
-        return success_response(code=200, data={
-            "final_score": round(final_score, 2),
-            "answered_questions": answered_questions,
-            "message": "Session completed and evaluated successfully"
-        })
+            except Exception as e:
+                return error_response(
+                    code=500,
+                    error_message=str(e),
+                )
+
+
+    async def _validate_session (self , session_id : str  , user_id : str )-> InterviewSessionDTO:
+        return await self.validator.validate_and_sync_session(session_id=session_id , user_id=user_id)
+
+    async def _calculate_session_summary (self , session:InterviewSessionDTO ) -> SessionSummaryDTO: 
+        total_questions = len(session.questions)
+        total_score = 0.0 
+        answered_questions = 0 
+
+        for question in session.questions: 
+            if question.score is None : 
+                continue
+
+            total_score += question.score    
+            answered_questions += 1 
+            
+
+        if answered_questions == 0 : 
+                raise ValueError ("No evaluated questions found.")
+            
+        max_score = answered_questions * 10 
+
+        final_score = round((total_score / max_score)* 100 , 2 )
+
+        accuracy = round(total_score /answered_questions , 2)
+
+
+        return SessionSummaryDTO(
+                                    total_questions=total_questions,
+                                    answered_questions=answered_questions,
+                                    final_score=final_score,
+                                    accuracy=accuracy,
+                                    completed_at=datetime.now(timezone.utc),)
+
+
+
+
+
+    async def _save_session_summary (self , session: InterviewSessionDTO , summary :SessionSummaryDTO ):
+        session.session_summary = summary 
+
+        await self .repo_session_interview.save_session_summary(session_id=session.session_id , summary=summary)
+
+
+    async def _update_dashboard(
+                self,
+                session: InterviewSessionDTO,
+                summary: SessionSummaryDTO,
+            ) -> None:
+
+                dashboard = await self.repo_user_dashboard.get_dashboard(
+                    user_id=session.user_id,
+                )
+
+                if dashboard is None:
+                    dashboard = UserDashboardDto(
+                        user_id=session.user_id,
+                    )
+
+                previous_interviews = dashboard.total_interviews
+
+                dashboard.total_interviews += 1
+
+                dashboard.total_questions += summary.total_questions
+
+                dashboard.answered_questions += summary.answered_questions
+
+                dashboard.avg_score = round(
+                    (
+                        (dashboard.avg_score * previous_interviews)
+                        + summary.final_score
+                    )
+                    / dashboard.total_interviews,
+                    2,
+                )
+
+                dashboard.accuracy = round(
+                    (
+                        (dashboard.accuracy * previous_interviews)
+                        + summary.accuracy
+                    )
+                    / dashboard.total_interviews,
+                    2,
+                )
+
+                dashboard.last_completed_at = summary.completed_at
+
+                dashboard.updated_at = datetime.now(
+                    timezone.utc,
+                )
+
+                await self.repo_user_dashboard.save_dashboard(
+                    dashboard,
+                )
+
+
+
+    def _build_response(
+                    self,
+                    summary: SessionSummaryDTO,
+                ):
+
+                    return success_response(
+                        code=200,
+                        data={
+                            "message": "Session completed successfully.",
+                            "final_score": summary.final_score,
+                            "answered_questions": summary.answered_questions,
+                        }
+                    )
+
+
+    async def end_session(self, session_id: str, user_id: str):
+          
+        try: 
+                
+
+                session = await self._validate_session(session_id=session_id , user_id=user_id)
+
+                summary  = await self._calculate_session_summary(session=session)
+
+                await self._save_session_summary(session=session , summary=summary)
+
+                await self._update_dashboard(session=session , summary=summary)
+
+                return self._build_response(summary=summary,)
+
+        except ValueError as e:
+
+                return error_response(
+                    code=404,
+                    error_message=str(e),
+                )
+
+        except Exception as e:
+
+                return error_response(
+                    code=500,
+                    error_message=str(e),
+                )
+                

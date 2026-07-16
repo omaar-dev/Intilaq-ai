@@ -4,6 +4,7 @@ from backend.core.base_service import TraceableService
 from motor.motor_asyncio import AsyncIOMotorDatabase 
 from backend.dtos.question_session_dto import QuestionSessionDTO
 from backend.dtos.interview_session_dto import InterviewSessionDTO
+from backend.dtos.session_summary_dto import SessionSummaryDTO
 class InterviewSessionRepository(TraceableService):
     def __init__(self , db : AsyncIOMotorDatabase):
         self.collection = db["interview_sessions"]
@@ -81,6 +82,24 @@ class InterviewSessionRepository(TraceableService):
          
          if result.matched_count == 0 : 
               raise HTTPException(status_code=404,detail="Question not found")
+         
+
+
+    async def save_session_summary(self,session_id: str,summary: SessionSummaryDTO,) -> None:
+                result = await self.collection.update_one(
+                    {
+                        "session_id": session_id,
+                    },
+                    {
+                        "$set": {
+                            "session_summary": summary.to_document(),
+                        }
+                    },
+                )
+
+                if result.matched_count == 0:
+                    raise ValueError("Interview session not found.")
+                    
 
 
     async def create_indexes(self):
