@@ -8,3 +8,7 @@ class DocumentGenerationRequested:
         document_type: str
         formats: List[str]
         idempotency_key:str
+
+
+
+        

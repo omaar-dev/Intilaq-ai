@@ -1,3 +1,4 @@
+from backend.dtos.interview_session_dto import InterviewSessionDTO
 from backend.dtos.question_session_dto import QuestionSessionDTO
 from backend.enums.workflow.stage_enum import WorkFlowStageEnum
 from backend.enums.workflow.status_enum import WorkFlowStatusEnum
@@ -12,20 +13,29 @@ class InterviewFeedbackService(TraceableService):
         self.gemini_service = gemini_service
         self.repo_session_interview = repo_session_interview
 
-    async def _validate_session (self , session_id : str , user_id: str):
-            is_valid = await self.validator.validate_and_sync_session(session_id , user_id)
-            if not is_valid:
-              raise ValueError(
-            "Session not found or unauthorized"
-        )
-            return await self.repo_session_interview.get_user_session(
-                session_id=session_id,
-                user_id=user_id,
-            )
-    
-    async def _get_question (self , session_id : str , question_id : str )-> QuestionSessionDTO:
-        return await self.repo_session_interview.get_question(session_id=session_id , question_id=question_id)
+    async def _validate_session(
+        self,
+        session_id: str,
+        user_id: str,
+    ) -> InterviewSessionDTO:
 
+        return await self.validator.validate_and_sync_session(
+            session_id=session_id,
+            user_id=user_id,
+        )
+    
+    def _find_question(
+            self,
+            session: InterviewSessionDTO,
+            question_id: str,
+        ) -> QuestionSessionDTO:
+
+            for question in session.questions:
+                if question.question_id == question_id:
+                    return question
+
+            raise ValueError("Question not found.")
+            
     def _validate_answer(self , question: QuestionSessionDTO):
         if not question.answer.transcript: 
             raise ValueError(
@@ -61,29 +71,41 @@ class InterviewFeedbackService(TraceableService):
     async def get_feedback (self , session_id : str , question_id : str , user_id : str ):
         try:
 
-            await self._validate_session(session_id = session_id , user_id = user_id)
+            session = await self._validate_session(
+                    session_id=session_id,
+                    user_id=user_id,
+                )
+            question = self._find_question(
+                    session=session,
+                    question_id=question_id,
+                )
 
-            question = await self._get_question(question_id=question_id , session_id=session_id)
+            self._validate_answer(question)
 
-            self._validate_answers(question)
-
-            similarity_score = self._calculate_similarity(question) 
+            similarity_score = self._calculate_similarity(question)
 
             feedback = await self._generate_feedback(question)
-         
-            self._update_question_evaluation(question , feedback , similarity_score)
 
-            await self._save_question(session_id=session_id , question=question)
+            self._update_question_evaluation(
+                question=question,
+                feedback=feedback,
+                similarity_score=similarity_score,
+            )
+
+            await self._save_question(
+                session_id=session.session_id,
+                question=question,
+            )
 
             return success_response(
-                code = 200 ,
+                code=200,
                 data={
-                    "question_id ": question.question_id,
+                    "question_id": question.question_id,
                     "question": question.question,
-                    "user_answer":question.answer.transcript,
+                    "user_answer": question.answer.transcript,
                     "feedback": feedback,
-                    "similarity_score":similarity_score
-                }
+                    "similarity_score": similarity_score,
+                },
             )
 
 

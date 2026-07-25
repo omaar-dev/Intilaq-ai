@@ -1,0 +1,39 @@
+# ========== Stage 1: Build & Download Whisper Model ==========
+FROM python:3.10-slim-bullseye AS builder
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN python -m pip install --upgrade pip setuptools wheel
+
+WORKDIR /app
+
+COPY requirements.speech_to_text.txt /app/
+
+RUN pip install --no-cache-dir -r requirements.speech_to_text.txt
+
+RUN python -c "import whisper; whisper.load_model('base.en', download_root='/whisper_model')"
+
+
+# ========== Stage 2: Runtime ==========
+FROM python:3.10-slim-bullseye
+
+ENV DEBIAN_FRONTEND=noninteractive
+ENV PYTHONPATH=/app
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+COPY --from=builder /usr/local/lib/python3.10/site-packages /usr/local/lib/python3.10/site-packages
+COPY --from=builder /usr/local/bin /usr/local/bin
+COPY --from=builder /whisper_model /whisper_model
+
+COPY . .
+
+CMD ["python", "-m", "main"]

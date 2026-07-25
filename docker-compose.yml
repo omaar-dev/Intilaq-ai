@@ -34,24 +34,23 @@ services:
       - postgres_data:/var/lib/postgresql/data
 
   speech_to_text_service:
+    image: intilaqai-stt-service
     build:
-      context: ./speech_to_text_service
-      dockerfile: Dockerfile
+      context: ./services/speech_to_text_service
+      dockerfile: Dockerfile.speech_to_text
     container_name: stt-container
     networks:
       - my_network
-    ports:
-      - "5001:5001"
     volumes:
       - whisper_model_cache:/whisper_model
     env_file:
-      - .env
+      - ./services/speech_to_text_service/.env
     depends_on:
       - mongodb
       - redis
       - postgres
     restart: always
-    command: ["uvicorn", "speech_to_text_service.app.main:app", "--host", "0.0.0.0", "--port", "5001"]
+    command: ["python", "-m", "main"]
 
 
   fastapi:

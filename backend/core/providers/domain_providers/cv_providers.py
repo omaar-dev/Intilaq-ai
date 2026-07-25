@@ -123,8 +123,6 @@ def get_resume_export_service(
     cv_state_repo_factory = Provide[ApplicationContainer.repos.user_cv_state_repository_factory.provider],
     snapshot_builder = Provide[ApplicationContainer.service.cv_snapshot_builder_service],
     document_event_publisher = Provide[ApplicationContainer.messaging.document_event_publisher]
-
-    
 ):
      user_cv_state_repo= cv_state_repo_factory()
      header_repo = header_repo_factory(db)
