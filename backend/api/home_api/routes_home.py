@@ -28,7 +28,7 @@ async def get_sessions(
 
 @router.get("/api/sessions/{session_id}/details", tags=["Home - Summary"])
 async def get_session_details(
-    session_id: int,
+    session_id: str,
     user=Depends(get_current_user),
     service = Depends(get_interview_session_service_home)
 ):

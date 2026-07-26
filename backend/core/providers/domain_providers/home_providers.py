@@ -1,8 +1,6 @@
 from fastapi import Depends
 from backend.core.containers.application_container import ApplicationContainer
 from backend.domain_services.home_services.interview_session_service import InterviewSessionHomeService  
-# from backend.core.providers.data_access_providers.home_providers.resume_download_repository_provider import get_resume_download_repository
-# from backend.domain_services.home_services.resume_download_service import ResumeDownloadRepository , ResumeDownloadService
 from dependency_injector.wiring import inject , Provide
 from backend.domain_services.home_services.resume_download_service import ResumeDownloadService
 from backend.domain_services.home_services.user_summary_service import InterviewUserHomeService
@@ -24,15 +22,6 @@ def get_interview_session_service_home(
     repo_session_interview = repo_session_interview_factory()
     repo_session_redis = repo_session_redis_factory()
     return InterviewSessionHomeService (redis_repo=repo_session_redis , repo_session_interview=repo_session_interview , validator = validator)
-
-
-
-# archive this next time (because i need to add all of generate (PDF,DOCS,HTML) to microservice)
-
-# def get_resume_download_service(
-#     repo: ResumeDownloadRepository = Depends(get_resume_download_repository)
-# ) -> ResumeDownloadService:
-#     return ResumeDownloadService(repository=repo)
 
 
 @inject

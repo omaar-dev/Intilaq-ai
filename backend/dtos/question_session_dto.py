@@ -23,7 +23,6 @@ class QuestionSessionDTO:
 
     workflow : WorkFlowDTO = field(default_factory=WorkFlowDTO)
 
-    score : float | None = None
 
     @classmethod
     def from_document(cls , document:dict[str , Any])-> "QuestionSessionDTO":
@@ -39,7 +38,6 @@ class QuestionSessionDTO:
             answer = QuestionAnswerDTO.from_document(answer_doc),
             evaluation  = QuestionEvaluationDTO.from_document(evaluation_doc),
             workflow = WorkFlowDTO.from_document(workflow_doc),
-            score = document.get("score")
 
         )
     
@@ -63,5 +61,4 @@ class QuestionSessionDTO:
 
             "workflow": self.workflow.to_document(),
             
-            "score": self.score
         }

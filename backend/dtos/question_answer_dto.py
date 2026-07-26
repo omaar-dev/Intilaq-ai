@@ -32,7 +32,7 @@ class QuestionAnswerDTO:
     def to_document(self)-> dict[str , Any]:
         return {
             "media_type":self.media_type,
-            "media_id": self.media_id,
+            "media_id": str(self.media_id),
             "transcript":self.transcript,
             "submitted_at": self.submitted_at
         }

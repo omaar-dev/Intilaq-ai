@@ -22,6 +22,7 @@ class InterviewUserHomeService(TraceableService):
             else: 
                  
                  summary = UserDashboardDto(
+                      user_id=dashboard.user_id,
                       total_interviews=dashboard.total_interviews,
                       total_questions=dashboard.total_questions,
                       answered_questions=dashboard.answered_questions,

@@ -16,6 +16,8 @@ from backend.database.models.base import Base
 import sqlalchemy as sa
 from backend.core.providers.domain_providers import snapshot_builder_provider
 from backend.core.bootstrap.mongo_indexes import initialize
+
+
 async def create_tables(container):
     engine = container.infra.sqlalchemy_engine()
     async with engine.begin() as conn:

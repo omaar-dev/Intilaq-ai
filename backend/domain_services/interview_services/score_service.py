@@ -1,9 +1,12 @@
 from datetime import datetime, timezone
+from time import time
 from backend.core.base_service import TraceableService
 from backend.dtos.interview_session_dto import InterviewSessionDTO
 from backend.dtos.question_score_dto import QuestionScoreDTO
 from backend.dtos.session_summary_dto import SessionSummaryDTO
 from backend.dtos.user_dashboard_dto import UserDashboardDto
+from backend.enums.workflow.stage_enum import WorkFlowStageEnum
+from backend.enums.workflow.status_enum import WorkFlowStatusEnum
 from backend.utils.response_schemas import success_response, error_response
 from backend.domain_services.interview_services.validator_service import InterviewValidatorService
 from backend.data_access.mongo.interview.interview_session_repository import InterviewSessionRepository
@@ -28,16 +31,17 @@ class InterviewScoreService(TraceableService):
                 total_score = 0.0
 
                 for question in session.questions:
+                    similarity = question.evaluation.similarity_score
 
-                    if question.score is None:
+                    if similarity is None:
                         continue
 
-                    total_score += question.score
+                    total_score += similarity
 
                     question_scores.append(
                         QuestionScoreDTO(
                             question_index=question.question_index,
-                            score=round(question.score, 2),
+                            score=round(similarity, 2),
                         )
                     )
 
@@ -92,10 +96,15 @@ class InterviewScoreService(TraceableService):
         answered_questions = 0 
 
         for question in session.questions: 
-            if question.score is None : 
+
+            
+            similarity = question.evaluation.similarity_score
+
+
+            if similarity is None : 
                 continue
 
-            total_score += question.score    
+            total_score += similarity  
             answered_questions += 1 
             
 
@@ -124,6 +133,25 @@ class InterviewScoreService(TraceableService):
         session.session_summary = summary 
 
         await self .repo_session_interview.save_session_summary(session_id=session.session_id , summary=summary)
+
+    async def _complete_questions_workflow(self , session : InterviewSessionDTO)-> None:
+
+          completed_at  = datetime.now(timezone.utc)
+          
+          for question in session.questions: 
+                if question.evaluation.similarity_score is None: 
+                      continue
+                
+                question.workflow.score.status = WorkFlowStatusEnum.COMPLETED
+                question.workflow.score.completed_at = completed_at
+
+                question.workflow.status = WorkFlowStatusEnum.COMPLETED
+                question.workflow.current_stage = WorkFlowStageEnum.SCORE
+
+                await self.repo_session_interview.save_question(session_id=session.session_id , question=question)
+
+
+        
 
 
     async def _update_dashboard(
@@ -202,6 +230,8 @@ class InterviewScoreService(TraceableService):
                 session = await self._validate_session(session_id=session_id , user_id=user_id)
 
                 summary  = await self._calculate_session_summary(session=session)
+
+                await self._complete_questions_workflow(session=session)
 
                 await self._save_session_summary(session=session , summary=summary)
 

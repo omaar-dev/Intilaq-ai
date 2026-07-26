@@ -16,7 +16,6 @@ class InfraContainer(containers.DeclarativeContainer):
     config.mongo.uri.from_value(settings.MONGO_URI)
     config.mongo.db_name.from_value(settings.MONGO_DB_NAME)
     config.redis.url.from_value(settings.REDIS_URL)
-    # mongo_client = providers.Resource(MongoResource)
 
     # PostgreSQL
     sqlalchemy_engine = providers.Singleton(
@@ -53,10 +52,7 @@ class InfraContainer(containers.DeclarativeContainer):
         lambda client: client["resumes_db"],
         client=mongo_client,
     )
-    # mongo_user_db = providers.Singleton(
-    #     lambda client: client["user_db"],
-    #     client=mongo_client,
-    # )
+ 
     hr_video_bucket = providers.Singleton(
         AsyncIOMotorGridFSBucket,
         db=mongo_hr_db,

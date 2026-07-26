@@ -12,7 +12,7 @@ class InterviewUserDashboard(TraceableService):
 
 
     async def get_dashboard (self , user_id : str )-> UserDashboardDto | None:
-        document = await self.collection.find_one({"user_id" : user_id})
+        document = await self.collection.find_one({"user_id" : int(user_id)})
 
         if document is None : 
             return None 
