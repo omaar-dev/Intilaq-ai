@@ -9,13 +9,13 @@ class InterviewMetadataRequest(BaseModel):
     job_title: str
     level: str
     job_requirements: Optional[str] = None
-    time: Optional[str] = None
+    interview_time: Optional[str] = None
     date_range: Optional[str] = None  # could be a string like "2025-05-10 to 2025-05-12"
-
+    specific_date : Optional[str] = None 
 
 class HRAddQuestionRequest(BaseModel):
-    question_text: Optional[str] = None
-    response_type: Optional[Literal["text", "video"]] = None
+    question_: Optional[str] = None
+    media_type: Optional[Literal["text", "video"]] = None
     time_limit: Optional[int] = None
 
 

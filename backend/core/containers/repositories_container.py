@@ -13,9 +13,9 @@ from backend.data_access.postgres.hr.hr_auth_repository import HRRepository
 from backend.data_access.postgres.hr.hr_user_repository import HRUserRepository
 from backend.data_access.postgres.cv.resume_repository import ResumeRepository
 from backend.data_access.postgres.user_repository import UserRepository
-from backend.data_access.mongo.hr.hr_interview_client_repository import HRAnswerRepository
+from backend.data_access.mongo.hr.hr_interview_client_repository import  HRClientSessionRepository
 from backend.data_access.mongo.hr.hr_invitation_repository import HRInvitationRepository
-from backend.data_access.mongo.hr.hr_interview_repository import HRInterviewRepository
+from backend.data_access.mongo.hr.hr_interview_repository import  HRInterviewSessionRepository
 from backend.data_access.mongo.hr.hr_interview_evaluation_repository import HRInterviewEvaluationRepository
 from backend.data_access.mongo.hr.hr_interview_gridfs_repository import HRGridFSStorageService
 from backend.data_access.redis.code_redis_repository import CodeRedisRepository
@@ -49,12 +49,12 @@ class RepositoriesContainer (containers.DeclarativeContainer):
 
     hr_auth_repository_factory = providers.Factory(HRRepository)
     hr_user_repository_factory = providers.Factory(HRUserRepository)
-    hr_interview_client_repository_factory = providers.Factory(HRAnswerRepository)
+    hr_interview_client_repository_factory = providers.Factory(HRClientSessionRepository , db = infra.mongo_hr_db)
     hr_invitation_repository_factory = providers.Factory(HRInvitationRepository , db = infra.mongo_hr_db) ## editing 
-    hr_interview_repository_factory = providers.Factory(HRInterviewRepository , db = infra.mongo_hr_db) ## editing 
     hr_interview_evaluation_repository_factory = providers.Factory(HRInterviewEvaluationRepository , db = infra.hr_video_bucket)
     hr_gridfs_storage_repository_factory = providers.Factory(HRGridFSStorageService)
     hr_summary_repository_factory = providers.Factory(HRSummaryRepository , db=infra.mongo_hr_db)
+    hr_interview_session_repository_factory = providers.Factory(HRInterviewSessionRepository , db=infra.mongo_hr_db)
 
     interview_session_repository_factory = providers.Factory(InterviewSessionRepository , db = infra.mongo_interview_db)
     interview_media_repository_factory = providers.Factory(InterviewMediaRepository ,bucket = infra.interview_bucket, db = infra.mongo_interview_db)

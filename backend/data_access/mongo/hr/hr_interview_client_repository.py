@@ -4,11 +4,37 @@ from motor.motor_asyncio import AsyncIOMotorDatabase
 from bson import ObjectId
 
 from backend.core.base_service import TraceableService
+from backend.dtos.hr_dtos.client_session_dto import ClientSessionDTO
 
 
-class HRAnswerRepository(TraceableService):
+class HRClientSessionRepository(TraceableService):
     def __init__(self, db: AsyncIOMotorDatabase):
-        self.collection = db["hr_answers"]
+        self.collection = db["client_sessions"]
+
+
+    async def get_client_session(
+                self,
+                interview_token: str,
+                user_email: str,
+            ) -> ClientSessionDTO | None:
+
+                document = await self.collection.find_one(
+                    {
+                        "interview_token": interview_token,
+                        "user_email": user_email,
+                    }
+                )
+
+                if document is None:
+                    return None
+
+                return ClientSessionDTO.from_document(document)
+
+
+
+
+
+
 
 
     async def create_session(self, interview_token: str, user_name: str, user_email: str, login_time: datetime , hr_id: int):

@@ -7,7 +7,7 @@ from backend.domain_services.hr_services.auth_services.hr_register_service impor
 from backend.domain_services.hr_services.auth_services.hr_verification_service import HRVerificationService
 from backend.domain_services.hr_services.create_interview_services.hr_interview_service import HRInterviewService
 from backend.domain_services.hr_services.create_interview_services.hr_invitation_service import HRInvitationService
-from backend.domain_services.hr_services.home.hr_interview_evaluation_service import HRInterviewEvaluationService
+# from backend.domain_services.hr_services.home.hr_interview_evaluation_service import HRInterviewEvaluationService
 from backend.core.dependencies.session.postgres import provide_request_postgres_session
 # from backend.core.providers.queue_provider import  get_text_job_dispatcher_service , get_video_job_dispatcher_service
 from dependency_injector.wiring import inject , Provide
@@ -47,12 +47,13 @@ def get_hr_verification_service(
 
 @inject 
 def get_hr_interview_service(
-    hr_repo_factory = Depends(Provide[ApplicationContainer.repos.hr_interview_repository_factory.provider]),
+    repo_hr_session_factory = Depends(Provide[ApplicationContainer.repos.hr_interview_session_repository_factory.provider]),
+    repo_client_session_factory =  Depends(Provide[ApplicationContainer.repos.hr_interview_client_repository_factory.provider]),
     gemini_service=Depends(Provide[ApplicationContainer.ai.gemini_service])
 )-> HRInterviewService:
-    hr_repo = hr_repo_factory()  
-    return HRInterviewService(hr_repo=hr_repo , gemini_service=gemini_service)
-
+    repo_hr_session = repo_hr_session_factory()  
+    repo_client_session = repo_client_session_factory()
+    return HRInterviewService(repo_hr_session=repo_hr_session , gemini_service=gemini_service , repo_client_session = repo_client_session)
 
 @inject
 def get_hr_invitation_service(
@@ -81,14 +82,18 @@ def get_hr_invitation_service(
 #     return HRAnswerService(answer_repo=answer_repo , invitation_repo=invitation_repo , gridfs_storage=gridfs_storage , video_job_dispatcher=video_job_dispatcher, text_job_dispatcher=text_job_dispatcher , question_repo=question_repo , tasks_repo=tasks_repo)
 
 
-@inject
-def get_hr_interview_evaluation_service(
-    repo = Depends(Provide[ApplicationContainer.repos.hr_interview_evaluation_repository_factory.provider]),
-    question_repo = Depends(Provide[ApplicationContainer.repos.hr_interview_repository_factory.provider])
-)-> HRInterviewEvaluationService:
-    repo = repo()
-    question_repo = question_repo()
-    return HRInterviewEvaluationService(evaluation_repo=repo , question_repo=question_repo)
+
+
+# @inject
+# def get_hr_interview_evaluation_service(
+#     repo = Depends(Provide[ApplicationContainer.repos.hr_interview_evaluation_repository_factory.provider]),
+#     question_repo = Depends(Provide[ApplicationContainer.repos.hr_interview_repository_factory.provider])
+# )-> HRInterviewEvaluationService:
+#     repo = repo()
+#     question_repo = question_repo()
+#     return HRInterviewEvaluationService(evaluation_repo=repo , question_repo=question_repo)
+
+
 
 
 

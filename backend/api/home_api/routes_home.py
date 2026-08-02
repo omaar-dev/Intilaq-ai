@@ -1,10 +1,11 @@
 from fastapi import APIRouter, Depends
-from backend.core.providers.domain_providers.user_provider import get_current_user
+
 from backend.core.providers.domain_providers.home_providers import (
     get_home_stats_service,
     get_interview_session_service_home,
     get_resume_download_service,
 )
+from backend.core.providers.domain_providers.user_provider import get_current_user
 
 router = APIRouter()
 

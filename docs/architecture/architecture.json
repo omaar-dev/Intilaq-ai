@@ -1,0 +1,2410 @@
+{
+  "meta": {
+    "displayName": "Intilaq.Ai",
+    "version": "1.0.0",
+    "description": "Intilaq.Ai Architecture & API Map",
+    "generatedAt": "2026-07-30",
+    "techStack": {
+      "language": "Python",
+      "framework": "FastAPI",
+      "database": "Mongo",
+      "auth": "JWT / Bearer Token"
+    }
+  },
+  "workspaces": [
+    {
+      "id": "backend",
+      "name": "backend",
+      "type": "backend",
+      "description": "Backend REST API",
+      "port": 3000,
+      "entrypoint": "backend/src/index.ts"
+    }
+  ],
+  "infrastructure": [
+    {
+      "id": "mongodb",
+      "name": "Mongodb",
+      "type": "database",
+      "image": "mongo",
+      "port": 27017,
+      "description": "mongodb container",
+      "features": []
+    },
+    {
+      "id": "redis",
+      "name": "Redis",
+      "type": "cache",
+      "image": "redis",
+      "port": 6379,
+      "description": "redis container",
+      "features": []
+    },
+    {
+      "id": "postgres",
+      "name": "Postgres",
+      "type": "database",
+      "image": "postgres:16",
+      "port": 5432,
+      "description": "postgres container",
+      "features": []
+    },
+    {
+      "id": "speech_to_text_service",
+      "name": "Speech To Text Service",
+      "type": "app",
+      "image": "intilaqai-stt-service",
+      "port": null,
+      "description": "speech_to_text_service container",
+      "features": []
+    },
+    {
+      "id": "fastapi",
+      "name": "Fastapi",
+      "type": "app",
+      "image": "intilaqai-fastapi",
+      "port": 8000,
+      "description": "fastapi container",
+      "features": []
+    },
+    {
+      "id": "nginx",
+      "name": "Nginx",
+      "type": "proxy",
+      "image": "nginx",
+      "port": 8443,
+      "description": "nginx container",
+      "features": []
+    },
+    {
+      "id": "notification_service",
+      "name": "Notification Service",
+      "type": "app",
+      "image": "intilaqai-notification-service",
+      "port": null,
+      "description": "notification_service container",
+      "features": []
+    },
+    {
+      "id": "document_service",
+      "name": "Document Service",
+      "type": "app",
+      "image": "intilaqai-document-service",
+      "port": null,
+      "description": "document_service container",
+      "features": []
+    }
+  ],
+  "dockerDiagram": {
+    "description": "Topology from docker-compose.yml.",
+    "nodes": [
+      {
+        "id": "mongodb",
+        "label": "mongodb:27017",
+        "type": "database",
+        "port": 27017
+      },
+      {
+        "id": "redis",
+        "label": "redis:6379",
+        "type": "cache",
+        "port": 6379
+      },
+      {
+        "id": "postgres",
+        "label": "postgres:5432",
+        "type": "database",
+        "port": 5432
+      },
+      {
+        "id": "speech_to_text_service",
+        "label": "speech_to_text_service",
+        "type": "app",
+        "port": null
+      },
+      {
+        "id": "fastapi",
+        "label": "fastapi:8000",
+        "type": "app",
+        "port": 8000
+      },
+      {
+        "id": "nginx",
+        "label": "nginx:8443",
+        "type": "proxy",
+        "port": 8443
+      },
+      {
+        "id": "notification_service",
+        "label": "notification_service",
+        "type": "app",
+        "port": null
+      },
+      {
+        "id": "document_service",
+        "label": "document_service",
+        "type": "app",
+        "port": null
+      }
+    ],
+    "edges": [
+      {
+        "from": "speech_to_text_service",
+        "to": "mongodb",
+        "label": ""
+      },
+      {
+        "from": "speech_to_text_service",
+        "to": "redis",
+        "label": ""
+      },
+      {
+        "from": "speech_to_text_service",
+        "to": "postgres",
+        "label": ""
+      },
+      {
+        "from": "fastapi",
+        "to": "speech_to_text_service",
+        "label": ""
+      },
+      {
+        "from": "fastapi",
+        "to": "mongodb",
+        "label": ""
+      },
+      {
+        "from": "fastapi",
+        "to": "redis",
+        "label": ""
+      },
+      {
+        "from": "fastapi",
+        "to": "postgres",
+        "label": ""
+      },
+      {
+        "from": "nginx",
+        "to": "fastapi",
+        "label": ""
+      },
+      {
+        "from": "notification_service",
+        "to": "redis",
+        "label": ""
+      },
+      {
+        "from": "notification_service",
+        "to": "mongodb",
+        "label": ""
+      },
+      {
+        "from": "document_service",
+        "to": "redis",
+        "label": ""
+      },
+      {
+        "from": "document_service",
+        "to": "mongodb",
+        "label": ""
+      }
+    ]
+  },
+  "systemArchitectureDiagram": {
+    "description": "System architecture and component relationships.",
+    "subgraphs": [
+      {
+        "id": "client_layer",
+        "label": "Client Layer",
+        "nodes": [
+          {
+            "id": "web_client",
+            "label": "Web / Mobile Client",
+            "type": "app"
+          }
+        ]
+      },
+      {
+        "id": "api_layer",
+        "label": "API Layer",
+        "nodes": [
+          {
+            "id": "api_server",
+            "label": "REST API Server",
+            "type": "app"
+          }
+        ]
+      },
+      {
+        "id": "data_layer",
+        "label": "Data & Storage Layer",
+        "nodes": [
+          {
+            "id": "mongodb",
+            "label": "Mongodb :27017",
+            "type": "database"
+          },
+          {
+            "id": "redis",
+            "label": "Redis :6379",
+            "type": "cache"
+          },
+          {
+            "id": "postgres",
+            "label": "Postgres :5432",
+            "type": "database"
+          }
+        ]
+      }
+    ],
+    "edges": [
+      {
+        "from": "web_client",
+        "to": "api_server",
+        "label": "HTTPS REST"
+      },
+      {
+        "from": "api_server",
+        "to": "mongodb",
+        "label": "Query"
+      },
+      {
+        "from": "api_server",
+        "to": "redis",
+        "label": "Cache / PubSub"
+      },
+      {
+        "from": "api_server",
+        "to": "postgres",
+        "label": "Query"
+      }
+    ]
+  },
+  "swaggerSchemas": {
+    "matchStatus": "Verified Parity (68/68 Endpoints)",
+    "openapi": "3.0.0",
+    "servedAt": "/api/docs",
+    "securityScheme": "bearerAuth (JWT Bearer Token)",
+    "servers": [
+      {
+        "url": "http://localhost:3000",
+        "description": "Local Development Server"
+      },
+      {
+        "url": "https://api.intilaq.ai.com",
+        "description": "Production"
+      }
+    ],
+    "schemas": []
+  },
+  "modules": [
+    {
+      "id": "routes_auth",
+      "name": "Routes Auth",
+      "basePath": "/api/routes-auth",
+      "description": "Routes Auth API \u2014 7 endpoint(s)",
+      "color": "#6366f1",
+      "icon": "\ud83d\udcc1",
+      "files": [
+        "routes_auth.py"
+      ],
+      "permissions": [],
+      "endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/users/register/",
+          "auth": true,
+          "permission": null,
+          "description": "Post routes auth \u2014 register"
+        },
+        {
+          "method": "POST",
+          "path": "/api/users/verify-account/",
+          "auth": true,
+          "permission": null,
+          "description": "Post routes auth \u2014 verify account"
+        },
+        {
+          "method": "POST",
+          "path": "/api/auth/login/",
+          "auth": true,
+          "permission": null,
+          "description": "Post routes auth \u2014 login"
+        },
+        {
+          "method": "POST",
+          "path": "/api/auth/logout/",
+          "auth": true,
+          "permission": null,
+          "description": "Post routes auth \u2014 logout"
+        },
+        {
+          "method": "POST",
+          "path": "/api/auth/refresh-token/",
+          "auth": true,
+          "permission": null,
+          "description": "Post routes auth \u2014 refresh token"
+        },
+        {
+          "method": "POST",
+          "path": "/api/security/forgot-password/",
+          "auth": true,
+          "permission": null,
+          "description": "Post routes auth \u2014 forgot password"
+        },
+        {
+          "method": "POST",
+          "path": "/api/users/resend-verification-code/",
+          "auth": true,
+          "permission": null,
+          "description": "Post routes auth \u2014 resend verification code"
+        }
+      ]
+    },
+    {
+      "id": "routes_hr_auth",
+      "name": "Routes Hr Auth",
+      "basePath": "/api/routes-hr-auth",
+      "description": "Routes Hr Auth API \u2014 4 endpoint(s)",
+      "color": "#6366f1",
+      "icon": "\ud83d\udcc1",
+      "files": [
+        "routes_hr_auth.py"
+      ],
+      "permissions": [],
+      "endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/hr/register/",
+          "auth": true,
+          "permission": null,
+          "description": "Post routes hr auth \u2014 register"
+        },
+        {
+          "method": "POST",
+          "path": "/api/hr/verify-account/",
+          "auth": true,
+          "permission": null,
+          "description": "Post routes hr auth \u2014 verify account"
+        },
+        {
+          "method": "POST",
+          "path": "/api/hr/login/",
+          "auth": true,
+          "permission": null,
+          "description": "Post routes hr auth \u2014 login"
+        },
+        {
+          "method": "POST",
+          "path": "/api/hr/resend-verification-code/",
+          "auth": true,
+          "permission": null,
+          "description": "Post routes hr auth \u2014 resend verification code"
+        }
+      ]
+    },
+    {
+      "id": "routes_award_cv",
+      "name": "Routes Award Cv",
+      "basePath": "/api/routes-award-cv",
+      "description": "Routes Award Cv API \u2014 3 endpoint(s)",
+      "color": "#10b981",
+      "icon": "\ud83d\udcc1",
+      "files": [
+        "routes_award_cv.py"
+      ],
+      "permissions": [],
+      "endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/awards/",
+          "auth": true,
+          "permission": null,
+          "description": "Post routes award cv \u2014 awards"
+        },
+        {
+          "method": "GET",
+          "path": "/api/awards/{award_id}/",
+          "auth": true,
+          "permission": null,
+          "description": "Get routes award cv \u2014 awards"
+        },
+        {
+          "method": "DELETE",
+          "path": "/api/awards/{award_id}/",
+          "auth": true,
+          "permission": null,
+          "description": "Delete routes award cv \u2014 awards"
+        }
+      ]
+    },
+    {
+      "id": "routes_certification_cv",
+      "name": "Routes Certification Cv",
+      "basePath": "/api/routes-certification-cv",
+      "description": "Routes Certification Cv API \u2014 4 endpoint(s)",
+      "color": "#3b82f6",
+      "icon": "\ud83d\udcc1",
+      "files": [
+        "routes_certification_cv.py"
+      ],
+      "permissions": [],
+      "endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/certifications/",
+          "auth": true,
+          "permission": null,
+          "description": "Post routes certification cv \u2014 certifications"
+        },
+        {
+          "method": "GET",
+          "path": "/api/certifications/{certification_id}/",
+          "auth": true,
+          "permission": null,
+          "description": "Get routes certification cv \u2014 certifications"
+        },
+        {
+          "method": "PUT",
+          "path": "/api/certifications/{certification_id}/",
+          "auth": true,
+          "permission": null,
+          "description": "Put routes certification cv \u2014 certifications"
+        },
+        {
+          "method": "DELETE",
+          "path": "/api/certifications/{certification_id}/",
+          "auth": true,
+          "permission": null,
+          "description": "Delete routes certification cv \u2014 certifications"
+        }
+      ]
+    },
+    {
+      "id": "routes_education_cv",
+      "name": "Routes Education Cv",
+      "basePath": "/api/routes-education-cv",
+      "description": "Routes Education Cv API \u2014 4 endpoint(s)",
+      "color": "#8b5cf6",
+      "icon": "\ud83d\udcc1",
+      "files": [
+        "routes_education_cv.py"
+      ],
+      "permissions": [],
+      "endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/educations/",
+          "auth": true,
+          "permission": null,
+          "description": "Post routes education cv \u2014 educations"
+        },
+        {
+          "method": "GET",
+          "path": "/api/educations/{education_id}/",
+          "auth": true,
+          "permission": null,
+          "description": "Get routes education cv \u2014 educations"
+        },
+        {
+          "method": "PUT",
+          "path": "/api/educations/{education_id}/",
+          "auth": true,
+          "permission": null,
+          "description": "Put routes education cv \u2014 educations"
+        },
+        {
+          "method": "DELETE",
+          "path": "/api/educations/{education_id}/",
+          "auth": true,
+          "permission": null,
+          "description": "Delete routes education cv \u2014 educations"
+        }
+      ]
+    },
+    {
+      "id": "routes_experience_cv",
+      "name": "Routes Experience Cv",
+      "basePath": "/api/routes-experience-cv",
+      "description": "Routes Experience Cv API \u2014 3 endpoint(s)",
+      "color": "#ef4444",
+      "icon": "\ud83d\udcc1",
+      "files": [
+        "routes_experience_cv.py"
+      ],
+      "permissions": [],
+      "endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/experiences/",
+          "auth": true,
+          "permission": null,
+          "description": "Post routes experience cv \u2014 experiences"
+        },
+        {
+          "method": "GET",
+          "path": "/api/experiences/suggestions/{experience_id}/",
+          "auth": true,
+          "permission": null,
+          "description": "Get routes experience cv \u2014 suggestions"
+        },
+        {
+          "method": "PUT",
+          "path": "/api/experiences/save-description/{experience_id}/",
+          "auth": true,
+          "permission": null,
+          "description": "Put routes experience cv \u2014 save description"
+        }
+      ]
+    },
+    {
+      "id": "routes_header_cv",
+      "name": "Routes Header Cv",
+      "basePath": "/api/routes-header-cv",
+      "description": "Routes Header Cv API \u2014 1 endpoint(s)",
+      "color": "#f97316",
+      "icon": "\ud83d\udcc1",
+      "files": [
+        "routes_header_cv.py"
+      ],
+      "permissions": [],
+      "endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/headers/",
+          "auth": true,
+          "permission": null,
+          "description": "Post routes header cv \u2014 headers"
+        }
+      ]
+    },
+    {
+      "id": "routes_objective_cv",
+      "name": "Routes Objective Cv",
+      "basePath": "/api/routes-objective-cv",
+      "description": "Routes Objective Cv API \u2014 2 endpoint(s)",
+      "color": "#06b6d4",
+      "icon": "\ud83d\udcc1",
+      "files": [
+        "routes_objective_cv.py"
+      ],
+      "permissions": [],
+      "endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/objectives/suggestions/",
+          "auth": true,
+          "permission": null,
+          "description": "Post routes objective cv \u2014 suggestions"
+        },
+        {
+          "method": "PUT",
+          "path": "/api/objectives/save-description/{objective_id}/",
+          "auth": true,
+          "permission": null,
+          "description": "Put routes objective cv \u2014 save description"
+        }
+      ]
+    },
+    {
+      "id": "routes_project_cv",
+      "name": "Routes Project Cv",
+      "basePath": "/api/routes-project-cv",
+      "description": "Routes Project Cv API \u2014 3 endpoint(s)",
+      "color": "#84cc16",
+      "icon": "\ud83d\udcc1",
+      "files": [
+        "routes_project_cv.py"
+      ],
+      "permissions": [],
+      "endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/projects/",
+          "auth": true,
+          "permission": null,
+          "description": "Post routes project cv \u2014 projects"
+        },
+        {
+          "method": "GET",
+          "path": "/api/projects/generate-description/{project_id}/",
+          "auth": true,
+          "permission": null,
+          "description": "Get routes project cv \u2014 generate description"
+        },
+        {
+          "method": "PUT",
+          "path": "/api/projects/save-description/{project_id}/",
+          "auth": true,
+          "permission": null,
+          "description": "Put routes project cv \u2014 save description"
+        }
+      ]
+    },
+    {
+      "id": "routes_resume_cv",
+      "name": "Routes Resume Cv",
+      "basePath": "/api/routes-resume-cv",
+      "description": "Routes Resume Cv API \u2014 5 endpoint(s)",
+      "color": "#ec4899",
+      "icon": "\ud83d\udcc1",
+      "files": [
+        "routes_resume_cv.py"
+      ],
+      "permissions": [],
+      "endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/cv/generate",
+          "auth": true,
+          "permission": null,
+          "description": "Post routes resume cv \u2014 generate"
+        },
+        {
+          "method": "GET",
+          "path": "/api/download-cv/pdf/",
+          "auth": true,
+          "permission": null,
+          "description": "Get routes resume cv \u2014 pdf"
+        },
+        {
+          "method": "GET",
+          "path": "/api/download-cv/docx/",
+          "auth": true,
+          "permission": null,
+          "description": "Get routes resume cv \u2014 docx"
+        },
+        {
+          "method": "GET",
+          "path": "/api/resumes/{file_id}/download",
+          "auth": true,
+          "permission": null,
+          "description": "Get routes resume cv \u2014 download"
+        },
+        {
+          "method": "GET",
+          "path": "/api/regenerate-cv/",
+          "auth": true,
+          "permission": null,
+          "description": "Get routes resume cv \u2014 regenerate cv"
+        }
+      ]
+    },
+    {
+      "id": "routes_skill_language_cv",
+      "name": "Routes Skill Language Cv",
+      "basePath": "/api/routes-skill-language-cv",
+      "description": "Routes Skill Language Cv API \u2014 3 endpoint(s)",
+      "color": "#14b8a6",
+      "icon": "\ud83d\udcc1",
+      "files": [
+        "routes_skill_language_cv.py"
+      ],
+      "permissions": [],
+      "endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/skills-languages/",
+          "auth": true,
+          "permission": null,
+          "description": "Post routes skill language cv \u2014 skills languages"
+        },
+        {
+          "method": "GET",
+          "path": "/api/skills/suggestions/",
+          "auth": true,
+          "permission": null,
+          "description": "Get routes skill language cv \u2014 suggestions"
+        },
+        {
+          "method": "PUT",
+          "path": "/api/skills/save/{skills_id}/",
+          "auth": true,
+          "permission": null,
+          "description": "Put routes skill language cv \u2014 save"
+        }
+      ]
+    },
+    {
+      "id": "routes_volunteering_cv",
+      "name": "Routes Volunteering Cv",
+      "basePath": "/api/routes-volunteering-cv",
+      "description": "Routes Volunteering Cv API \u2014 3 endpoint(s)",
+      "color": "#a855f7",
+      "icon": "\ud83d\udcc1",
+      "files": [
+        "routes_volunteering_cv.py"
+      ],
+      "permissions": [],
+      "endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/volunteerings/",
+          "auth": true,
+          "permission": null,
+          "description": "Post routes volunteering cv \u2014 volunteerings"
+        },
+        {
+          "method": "GET",
+          "path": "/api/volunteerings-suggestions/{volunteering_id}/",
+          "auth": true,
+          "permission": null,
+          "description": "Get routes volunteering cv \u2014 volunteerings suggestions"
+        },
+        {
+          "method": "PUT",
+          "path": "/api/volunteerings-save-description/{volunteering_id}/",
+          "auth": true,
+          "permission": null,
+          "description": "Put routes volunteering cv \u2014 volunteerings save description"
+        }
+      ]
+    },
+    {
+      "id": "routes_home",
+      "name": "Routes Home",
+      "basePath": "/api/routes-home",
+      "description": "Routes Home API \u2014 4 endpoint(s)",
+      "color": "#f43f5e",
+      "icon": "\ud83d\udcc1",
+      "files": [
+        "routes_home.py"
+      ],
+      "permissions": [],
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/home/summary",
+          "auth": true,
+          "permission": null,
+          "description": "Get routes home \u2014 summary"
+        },
+        {
+          "method": "GET",
+          "path": "/api/home/interview-sessions",
+          "auth": true,
+          "permission": null,
+          "description": "Get routes home \u2014 interview sessions"
+        },
+        {
+          "method": "GET",
+          "path": "/api/sessions/{session_id}/details",
+          "auth": true,
+          "permission": null,
+          "description": "Get routes home \u2014 details"
+        },
+        {
+          "method": "GET",
+          "path": "/api/resumes/download",
+          "auth": true,
+          "permission": null,
+          "description": "Get routes home \u2014 download"
+        }
+      ]
+    },
+    {
+      "id": "routes_hr",
+      "name": "Routes Hr",
+      "basePath": "/api/routes-hr",
+      "description": "Routes Hr API \u2014 9 endpoint(s)",
+      "color": "#0ea5e9",
+      "icon": "\ud83d\udcc1",
+      "files": [
+        "routes_hr.py"
+      ],
+      "permissions": [],
+      "endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/hr/interview/create",
+          "auth": true,
+          "permission": null,
+          "description": "Post routes hr \u2014 create"
+        },
+        {
+          "method": "PUT",
+          "path": "/api/hr/interview/{interview_token}/questions/{index}",
+          "auth": true,
+          "permission": null,
+          "description": "Put routes hr \u2014 questions"
+        },
+        {
+          "method": "POST",
+          "path": "/api/hr/interview/{interview_token}/invitations/send",
+          "auth": true,
+          "permission": null,
+          "description": "Post routes hr \u2014 send"
+        },
+        {
+          "method": "GET",
+          "path": "/api/hr/interview/video-stream/{interview_token}/{index}",
+          "auth": true,
+          "permission": null,
+          "description": "Get routes hr \u2014 video stream"
+        },
+        {
+          "method": "GET",
+          "path": "/api/hr/interview/answer/{interview_token}/{index}",
+          "auth": true,
+          "permission": null,
+          "description": "Get routes hr \u2014 answer"
+        },
+        {
+          "method": "PUT",
+          "path": "/api/hr/interview/{interview_token}/review-status",
+          "auth": true,
+          "permission": null,
+          "description": "Put routes hr \u2014 review status"
+        },
+        {
+          "method": "GET",
+          "path": "/api/hr/dashboard",
+          "auth": true,
+          "permission": null,
+          "description": "Get routes hr \u2014 dashboard"
+        },
+        {
+          "method": "GET",
+          "path": "/api/hr/interview/{interview_token}/participants",
+          "auth": true,
+          "permission": null,
+          "description": "Get routes hr \u2014 participants"
+        },
+        {
+          "method": "GET",
+          "path": "/api/hr/questions/basic/{interview_token}/",
+          "auth": true,
+          "permission": null,
+          "description": "Get routes hr \u2014 basic"
+        }
+      ]
+    },
+    {
+      "id": "routes_hr_client",
+      "name": "Routes Hr Client",
+      "basePath": "/api/routes-hr-client",
+      "description": "Routes Hr Client API \u2014 4 endpoint(s)",
+      "color": "#22c55e",
+      "icon": "\ud83d\udcc1",
+      "files": [
+        "routes_hr_client.py"
+      ],
+      "permissions": [],
+      "endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/hr/interview/login/{interview_token}",
+          "auth": true,
+          "permission": null,
+          "description": "Post routes hr client \u2014 login"
+        },
+        {
+          "method": "POST",
+          "path": "/api/hr/interview/{interview_token}/question/{index}/answer",
+          "auth": true,
+          "permission": null,
+          "description": "Post routes hr client \u2014 answer"
+        },
+        {
+          "method": "POST",
+          "path": "/upload",
+          "auth": true,
+          "permission": null,
+          "description": "Create routes hr client"
+        },
+        {
+          "method": "GET",
+          "path": "/api/hr/interview/{interview_token}/overall-score",
+          "auth": true,
+          "permission": null,
+          "description": "Get routes hr client \u2014 overall score"
+        }
+      ]
+    },
+    {
+      "id": "routes_interview",
+      "name": "Routes Interview",
+      "basePath": "/api/routes-interview",
+      "description": "Routes Interview API \u2014 8 endpoint(s)",
+      "color": "#6366f1",
+      "icon": "\ud83d\udcc1",
+      "files": [
+        "routes_interview.py"
+      ],
+      "permissions": [],
+      "endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/sessions/",
+          "auth": true,
+          "permission": null,
+          "description": "Post routes interview \u2014 sessions"
+        },
+        {
+          "method": "POST",
+          "path": "/api/sessions/{session_id}/start",
+          "auth": true,
+          "permission": null,
+          "description": "Post routes interview \u2014 start"
+        },
+        {
+          "method": "GET",
+          "path": "/api/sessions/{session_id}/questions",
+          "auth": true,
+          "permission": null,
+          "description": "Get routes interview \u2014 questions"
+        },
+        {
+          "method": "GET",
+          "path": "/api/sessions/{session_id}/questions/next",
+          "auth": true,
+          "permission": null,
+          "description": "Get routes interview \u2014 next"
+        },
+        {
+          "method": "POST",
+          "path": "/api/sessions/{session_id}/answers",
+          "auth": true,
+          "permission": null,
+          "description": "Post routes interview \u2014 answers"
+        },
+        {
+          "method": "GET",
+          "path": "/api/sessions/{session_id}/answers/{question_id}/feedback",
+          "auth": true,
+          "permission": null,
+          "description": "Get routes interview \u2014 feedback"
+        },
+        {
+          "method": "POST",
+          "path": "/api/sessions/{session_id}/end",
+          "auth": true,
+          "permission": null,
+          "description": "Post routes interview \u2014 end"
+        },
+        {
+          "method": "GET",
+          "path": "/api/sessions/{session_id}/score",
+          "auth": true,
+          "permission": null,
+          "description": "Get routes interview \u2014 score"
+        }
+      ]
+    },
+    {
+      "id": "main",
+      "name": "Main",
+      "basePath": "/api/main",
+      "description": "Main API \u2014 1 endpoint(s)",
+      "color": "#ec4899",
+      "icon": "\ud83d\udcc1",
+      "files": [
+        "main.py"
+      ],
+      "permissions": [],
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/docs",
+          "auth": false,
+          "permission": null,
+          "description": "List all main"
+        }
+      ]
+    }
+  ],
+  "systemEndpoints": [
+    {
+      "method": "GET",
+      "path": "/health",
+      "auth": false,
+      "description": "Health check endpoint"
+    }
+  ],
+  "coreLayer": {
+    "security": [
+      {
+        "name": "auth_service",
+        "file": "backend/domain_services/auth_services/auth_service.py",
+        "description": "Security & Authentication module"
+      },
+      {
+        "name": "hr_auth_service",
+        "file": "backend/domain_services/hr_services/auth_services/hr_auth_service.py",
+        "description": "Security & Authentication module"
+      },
+      {
+        "name": "refresh_token_service",
+        "file": "backend/domain_services/token_services/refresh_token_service.py",
+        "description": "Security & Authentication module"
+      },
+      {
+        "name": "token_service",
+        "file": "backend/domain_services/token_services/token_service.py",
+        "description": "Security & Authentication module"
+      },
+      {
+        "name": "hr_auth_repository_provider",
+        "file": "backend/core/providers/data_access_providers/hr_providers/hr_auth_repository_provider.py",
+        "description": "Security & Authentication module"
+      },
+      {
+        "name": "auth_providers",
+        "file": "backend/core/providers/domain_providers/auth_providers.py",
+        "description": "Security & Authentication module"
+      },
+      {
+        "name": "auth_logging",
+        "file": "backend/core/middlewares/auth_logging.py",
+        "description": "Security & Authentication module"
+      },
+      {
+        "name": "hr_auth_repository",
+        "file": "backend/data_access/postgres/hr/hr_auth_repository.py",
+        "description": "Security & Authentication module"
+      }
+    ],
+    "middleware": [
+      {
+        "name": "auth_logging",
+        "file": "backend/core/middlewares/auth_logging.py",
+        "description": "HTTP Middleware component (auth_logging.py)",
+        "guards": [
+          "Request Pipeline"
+        ]
+      },
+      {
+        "name": "__init__",
+        "file": "backend/core/middlewares/__init__.py",
+        "description": "HTTP Middleware component (__init__.py)",
+        "guards": [
+          "Request Pipeline"
+        ]
+      },
+      {
+        "name": "performance_logging",
+        "file": "backend/core/middlewares/performance_logging.py",
+        "description": "HTTP Middleware component (performance_logging.py)",
+        "guards": [
+          "Request Pipeline"
+        ]
+      },
+      {
+        "name": "db_transaction",
+        "file": "backend/core/middlewares/db_transaction.py",
+        "description": "HTTP Middleware component (db_transaction.py)",
+        "guards": [
+          "Request Pipeline"
+        ]
+      }
+    ],
+    "services": [
+      {
+        "name": "55ae1d776938_sync_models_with_code_changes",
+        "file": "migrations/versions/55ae1d776938_sync_models_with_code_changes.py",
+        "description": "Data service / Model repository (55ae1d776938_sync_models_with_code_changes.py)",
+        "exports": [
+          "55ae1d776938_sync_models_with_code_changes"
+        ]
+      },
+      {
+        "name": "processed_events_models",
+        "file": "backend/database/models/processed_events_models.py",
+        "description": "Data service / Model repository (processed_events_models.py)",
+        "exports": [
+          "processed_events_models"
+        ]
+      },
+      {
+        "name": "cv_models",
+        "file": "backend/database/models/cv_models.py",
+        "description": "Data service / Model repository (cv_models.py)",
+        "exports": [
+          "cv_models"
+        ]
+      },
+      {
+        "name": "hr_models",
+        "file": "backend/database/models/hr_models.py",
+        "description": "Data service / Model repository (hr_models.py)",
+        "exports": [
+          "hr_models"
+        ]
+      },
+      {
+        "name": "__init__",
+        "file": "backend/domain_services/__init__.py",
+        "description": "Data service / Model repository (__init__.py)",
+        "exports": [
+          "__init__"
+        ]
+      },
+      {
+        "name": "auth_service",
+        "file": "backend/domain_services/auth_services/auth_service.py",
+        "description": "Data service / Model repository (auth_service.py)",
+        "exports": [
+          "auth_service"
+        ]
+      },
+      {
+        "name": "account_service",
+        "file": "backend/domain_services/auth_services/account_service.py",
+        "description": "Data service / Model repository (account_service.py)",
+        "exports": [
+          "account_service"
+        ]
+      },
+      {
+        "name": "password_service",
+        "file": "backend/domain_services/auth_services/password_service.py",
+        "description": "Data service / Model repository (password_service.py)",
+        "exports": [
+          "password_service"
+        ]
+      },
+      {
+        "name": "hr_summary_service",
+        "file": "backend/domain_services/hr_services/hr_summary_service.py",
+        "description": "Data service / Model repository (hr_summary_service.py)",
+        "exports": [
+          "hr_summary_service"
+        ]
+      },
+      {
+        "name": "hr_interview_evaluation_service",
+        "file": "backend/domain_services/hr_services/home/hr_interview_evaluation_service.py",
+        "description": "Data service / Model repository (hr_interview_evaluation_service.py)",
+        "exports": [
+          "hr_interview_evaluation_service"
+        ]
+      },
+      {
+        "name": "hr_register_service",
+        "file": "backend/domain_services/hr_services/auth_services/hr_register_service.py",
+        "description": "Data service / Model repository (hr_register_service.py)",
+        "exports": [
+          "hr_register_service"
+        ]
+      },
+      {
+        "name": "hr_verification_service",
+        "file": "backend/domain_services/hr_services/auth_services/hr_verification_service.py",
+        "description": "Data service / Model repository (hr_verification_service.py)",
+        "exports": [
+          "hr_verification_service"
+        ]
+      }
+    ]
+  },
+  "dataFlow": {
+    "requestPipeline": [
+      {
+        "step": "HTTP request received by ASGI/WSGI server (Uvicorn / Gunicorn)",
+        "detail": "Entry point of the Python application server."
+      },
+      {
+        "step": "Middleware stack processes request (CORS, rate limit, request ID)",
+        "detail": "Starlette / Django middleware chain runs top-to-bottom.",
+        "coreRef": "middleware"
+      },
+      {
+        "step": "Route matched \u2014 endpoint function resolved",
+        "detail": "Path operation matched. Path and query parameters extracted and type-checked."
+      },
+      {
+        "step": "Dependency injection resolved (Depends / auth guards)",
+        "detail": "FastAPI Depends chain runs \u2014 current user fetched, auth token validated.",
+        "coreRef": "security"
+      },
+      {
+        "step": "Request body deserialized and validated (Pydantic / serializers)",
+        "detail": "Schema validation runs. Invalid payloads return 422 before the handler is called."
+      },
+      {
+        "step": "Endpoint handler executes \u2014 business logic runs",
+        "detail": "Service / CRUD functions called. Database session used.",
+        "coreRef": "services"
+      },
+      {
+        "step": "ORM query executed (SQLAlchemy / Django ORM)",
+        "detail": "SQL generated and run against the database. Results mapped to schema models.",
+        "coreRef": "services"
+      },
+      {
+        "step": "JSON response returned to client",
+        "detail": "Pydantic model serialized to JSON. HTTP 200 returned."
+      }
+    ],
+    "errorPipeline": [
+      "Exception raised in handler or service",
+      "Exception handler / middleware intercepts (HTTPException or custom handler)",
+      "Error response structured (detail, status_code)",
+      "HTTP error returned to client (400 / 401 / 403 / 422 / 500)"
+    ],
+    "tenantIsolation": "Request isolation enforced via dependency-injected database sessions and user-scoped queries."
+  },
+  "permissions": {
+    "description": "RBAC permission catalog and endpoint mapping.",
+    "catalog": [],
+    "details": []
+  },
+  "sqlQueries": [
+    {
+      "label": "Create Routes Auth Register",
+      "module": "Routes Auth",
+      "function": "createRoutes AuthRegister",
+      "purpose": "Insert new register record linked to Routes Auth",
+      "file": "routes_auth.py",
+      "tables": [
+        "register"
+      ],
+      "endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/routes-auth/api/users/register/"
+        }
+      ],
+      "sql": "INSERT INTO \"register\" (routes_auth_id, created_at) VALUES ($1, NOW()) RETURNING *;"
+    },
+    {
+      "label": "Create Routes Auth Verify_Account",
+      "module": "Routes Auth",
+      "function": "createRoutes AuthVerify_Account",
+      "purpose": "Insert new verify_account record linked to Routes Auth",
+      "file": "routes_auth.py",
+      "tables": [
+        "verify_account"
+      ],
+      "endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/routes-auth/api/users/verify-account/"
+        }
+      ],
+      "sql": "INSERT INTO \"verify_account\" (routes_auth_id, created_at) VALUES ($1, NOW()) RETURNING *;"
+    },
+    {
+      "label": "Create Routes Auth Login",
+      "module": "Routes Auth",
+      "function": "createRoutes AuthLogin",
+      "purpose": "Insert new login record linked to Routes Auth",
+      "file": "routes_auth.py",
+      "tables": [
+        "login"
+      ],
+      "endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/routes-auth/api/auth/login/"
+        }
+      ],
+      "sql": "INSERT INTO \"login\" (routes_auth_id, created_at) VALUES ($1, NOW()) RETURNING *;"
+    },
+    {
+      "label": "Create Routes Auth Logout",
+      "module": "Routes Auth",
+      "function": "createRoutes AuthLogout",
+      "purpose": "Insert new logout record linked to Routes Auth",
+      "file": "routes_auth.py",
+      "tables": [
+        "logout"
+      ],
+      "endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/routes-auth/api/auth/logout/"
+        }
+      ],
+      "sql": "INSERT INTO \"logout\" (routes_auth_id, created_at) VALUES ($1, NOW()) RETURNING *;"
+    },
+    {
+      "label": "Create Routes Auth Refresh_Token",
+      "module": "Routes Auth",
+      "function": "createRoutes AuthRefresh_Token",
+      "purpose": "Insert new refresh_token record linked to Routes Auth",
+      "file": "routes_auth.py",
+      "tables": [
+        "refresh_token"
+      ],
+      "endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/routes-auth/api/auth/refresh-token/"
+        }
+      ],
+      "sql": "INSERT INTO \"refresh_token\" (routes_auth_id, created_at) VALUES ($1, NOW()) RETURNING *;"
+    },
+    {
+      "label": "Create Routes Auth Forgot_Password",
+      "module": "Routes Auth",
+      "function": "createRoutes AuthForgot_Password",
+      "purpose": "Insert new forgot_password record linked to Routes Auth",
+      "file": "routes_auth.py",
+      "tables": [
+        "forgot_password"
+      ],
+      "endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/routes-auth/api/security/forgot-password/"
+        }
+      ],
+      "sql": "INSERT INTO \"forgot_password\" (routes_auth_id, created_at) VALUES ($1, NOW()) RETURNING *;"
+    },
+    {
+      "label": "Create Routes Auth Resend_Verification_Code",
+      "module": "Routes Auth",
+      "function": "createRoutes AuthResend_Verification_Code",
+      "purpose": "Insert new resend_verification_code record linked to Routes Auth",
+      "file": "routes_auth.py",
+      "tables": [
+        "resend_verification_code"
+      ],
+      "endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/routes-auth/api/users/resend-verification-code/"
+        }
+      ],
+      "sql": "INSERT INTO \"resend_verification_code\" (routes_auth_id, created_at) VALUES ($1, NOW()) RETURNING *;"
+    },
+    {
+      "label": "Create Routes Hr Auth Register",
+      "module": "Routes Hr Auth",
+      "function": "createRoutes Hr AuthRegister",
+      "purpose": "Insert new register record linked to Routes Hr Auth",
+      "file": "routes_hr_auth.py",
+      "tables": [
+        "register"
+      ],
+      "endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/routes-hr-auth/api/hr/register/"
+        }
+      ],
+      "sql": "INSERT INTO \"register\" (routes_hr_auth_id, created_at) VALUES ($1, NOW()) RETURNING *;"
+    },
+    {
+      "label": "Create Routes Hr Auth Verify_Account",
+      "module": "Routes Hr Auth",
+      "function": "createRoutes Hr AuthVerify_Account",
+      "purpose": "Insert new verify_account record linked to Routes Hr Auth",
+      "file": "routes_hr_auth.py",
+      "tables": [
+        "verify_account"
+      ],
+      "endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/routes-hr-auth/api/hr/verify-account/"
+        }
+      ],
+      "sql": "INSERT INTO \"verify_account\" (routes_hr_auth_id, created_at) VALUES ($1, NOW()) RETURNING *;"
+    },
+    {
+      "label": "Create Routes Hr Auth Login",
+      "module": "Routes Hr Auth",
+      "function": "createRoutes Hr AuthLogin",
+      "purpose": "Insert new login record linked to Routes Hr Auth",
+      "file": "routes_hr_auth.py",
+      "tables": [
+        "login"
+      ],
+      "endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/routes-hr-auth/api/hr/login/"
+        }
+      ],
+      "sql": "INSERT INTO \"login\" (routes_hr_auth_id, created_at) VALUES ($1, NOW()) RETURNING *;"
+    },
+    {
+      "label": "Create Routes Hr Auth Resend_Verification_Code",
+      "module": "Routes Hr Auth",
+      "function": "createRoutes Hr AuthResend_Verification_Code",
+      "purpose": "Insert new resend_verification_code record linked to Routes Hr Auth",
+      "file": "routes_hr_auth.py",
+      "tables": [
+        "resend_verification_code"
+      ],
+      "endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/routes-hr-auth/api/hr/resend-verification-code/"
+        }
+      ],
+      "sql": "INSERT INTO \"resend_verification_code\" (routes_hr_auth_id, created_at) VALUES ($1, NOW()) RETURNING *;"
+    },
+    {
+      "label": "Create Routes Award Cv Awards",
+      "module": "Routes Award Cv",
+      "function": "createRoutes Award CvAwards",
+      "purpose": "Insert new awards record linked to Routes Award Cv",
+      "file": "routes_award_cv.py",
+      "tables": [
+        "awards"
+      ],
+      "endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/routes-award-cv/api/awards/"
+        }
+      ],
+      "sql": "INSERT INTO \"awards\" (routes_award_cv_id, created_at) VALUES ($1, NOW()) RETURNING *;"
+    },
+    {
+      "label": "Find Routes Award Cv by ID",
+      "module": "Routes Award Cv",
+      "function": "getRoutes Award CvById",
+      "purpose": "Fetch single Routes Award Cv record by unique ID",
+      "file": "routes_award_cv.py",
+      "tables": [
+        "awards"
+      ],
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/routes-award-cv/api/awards/{award_id}/"
+        }
+      ],
+      "sql": "SELECT * FROM \"routes_award_cvs\" WHERE id = $1 LIMIT 1;"
+    },
+    {
+      "label": "Delete Routes Award Cv Record",
+      "module": "Routes Award Cv",
+      "function": "deleteRoutes Award Cv",
+      "purpose": "Delete record from routes_award_cvs by ID",
+      "file": "routes_award_cv.py",
+      "tables": [
+        "awards"
+      ],
+      "endpoints": [
+        {
+          "method": "DELETE",
+          "path": "/api/routes-award-cv/api/awards/{award_id}/"
+        }
+      ],
+      "sql": "DELETE FROM \"routes_award_cvs\" WHERE id = $1;"
+    },
+    {
+      "label": "Create Routes Certification Cv Certifications",
+      "module": "Routes Certification Cv",
+      "function": "createRoutes Certification CvCertifications",
+      "purpose": "Insert new certifications record linked to Routes Certification Cv",
+      "file": "routes_certification_cv.py",
+      "tables": [
+        "certifications"
+      ],
+      "endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/routes-certification-cv/api/certifications/"
+        }
+      ],
+      "sql": "INSERT INTO \"certifications\" (routes_certification_cv_id, created_at) VALUES ($1, NOW()) RETURNING *;"
+    },
+    {
+      "label": "Find Routes Certification Cv by ID",
+      "module": "Routes Certification Cv",
+      "function": "getRoutes Certification CvById",
+      "purpose": "Fetch single Routes Certification Cv record by unique ID",
+      "file": "routes_certification_cv.py",
+      "tables": [
+        "certifications"
+      ],
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/routes-certification-cv/api/certifications/{certification_id}/"
+        }
+      ],
+      "sql": "SELECT * FROM \"routes_certification_cvs\" WHERE id = $1 LIMIT 1;"
+    },
+    {
+      "label": "Update Routes Certification Cv Certifications",
+      "module": "Routes Certification Cv",
+      "function": "updateRoutes Certification CvCertifications",
+      "purpose": "Update certifications attribute on Routes Certification Cv",
+      "file": "routes_certification_cv.py",
+      "tables": [
+        "certifications"
+      ],
+      "endpoints": [
+        {
+          "method": "PUT",
+          "path": "/api/routes-certification-cv/api/certifications/{certification_id}/"
+        }
+      ],
+      "sql": "UPDATE \"routes_certification_cvs\" SET certifications = $1, updated_at = NOW() WHERE id = $2 RETURNING *;"
+    },
+    {
+      "label": "Delete Routes Certification Cv Record",
+      "module": "Routes Certification Cv",
+      "function": "deleteRoutes Certification Cv",
+      "purpose": "Delete record from routes_certification_cvs by ID",
+      "file": "routes_certification_cv.py",
+      "tables": [
+        "certifications"
+      ],
+      "endpoints": [
+        {
+          "method": "DELETE",
+          "path": "/api/routes-certification-cv/api/certifications/{certification_id}/"
+        }
+      ],
+      "sql": "DELETE FROM \"routes_certification_cvs\" WHERE id = $1;"
+    },
+    {
+      "label": "Create Routes Education Cv Educations",
+      "module": "Routes Education Cv",
+      "function": "createRoutes Education CvEducations",
+      "purpose": "Insert new educations record linked to Routes Education Cv",
+      "file": "routes_education_cv.py",
+      "tables": [
+        "educations"
+      ],
+      "endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/routes-education-cv/api/educations/"
+        }
+      ],
+      "sql": "INSERT INTO \"educations\" (routes_education_cv_id, created_at) VALUES ($1, NOW()) RETURNING *;"
+    },
+    {
+      "label": "Find Routes Education Cv by ID",
+      "module": "Routes Education Cv",
+      "function": "getRoutes Education CvById",
+      "purpose": "Fetch single Routes Education Cv record by unique ID",
+      "file": "routes_education_cv.py",
+      "tables": [
+        "educations"
+      ],
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/routes-education-cv/api/educations/{education_id}/"
+        }
+      ],
+      "sql": "SELECT * FROM \"routes_education_cvs\" WHERE id = $1 LIMIT 1;"
+    },
+    {
+      "label": "Update Routes Education Cv Educations",
+      "module": "Routes Education Cv",
+      "function": "updateRoutes Education CvEducations",
+      "purpose": "Update educations attribute on Routes Education Cv",
+      "file": "routes_education_cv.py",
+      "tables": [
+        "educations"
+      ],
+      "endpoints": [
+        {
+          "method": "PUT",
+          "path": "/api/routes-education-cv/api/educations/{education_id}/"
+        }
+      ],
+      "sql": "UPDATE \"routes_education_cvs\" SET educations = $1, updated_at = NOW() WHERE id = $2 RETURNING *;"
+    },
+    {
+      "label": "Delete Routes Education Cv Record",
+      "module": "Routes Education Cv",
+      "function": "deleteRoutes Education Cv",
+      "purpose": "Delete record from routes_education_cvs by ID",
+      "file": "routes_education_cv.py",
+      "tables": [
+        "educations"
+      ],
+      "endpoints": [
+        {
+          "method": "DELETE",
+          "path": "/api/routes-education-cv/api/educations/{education_id}/"
+        }
+      ],
+      "sql": "DELETE FROM \"routes_education_cvs\" WHERE id = $1;"
+    },
+    {
+      "label": "Create Routes Experience Cv Experiences",
+      "module": "Routes Experience Cv",
+      "function": "createRoutes Experience CvExperiences",
+      "purpose": "Insert new experiences record linked to Routes Experience Cv",
+      "file": "routes_experience_cv.py",
+      "tables": [
+        "experiences"
+      ],
+      "endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/routes-experience-cv/api/experiences/"
+        }
+      ],
+      "sql": "INSERT INTO \"experiences\" (routes_experience_cv_id, created_at) VALUES ($1, NOW()) RETURNING *;"
+    },
+    {
+      "label": "Find Routes Experience Cv by ID",
+      "module": "Routes Experience Cv",
+      "function": "getRoutes Experience CvById",
+      "purpose": "Fetch single Routes Experience Cv record by unique ID",
+      "file": "routes_experience_cv.py",
+      "tables": [
+        "suggestions"
+      ],
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/routes-experience-cv/api/experiences/suggestions/{experience_id}/"
+        }
+      ],
+      "sql": "SELECT * FROM \"routes_experience_cvs\" WHERE id = $1 LIMIT 1;"
+    },
+    {
+      "label": "Update Routes Experience Cv Save_Description",
+      "module": "Routes Experience Cv",
+      "function": "updateRoutes Experience CvSave_Description",
+      "purpose": "Update save_description attribute on Routes Experience Cv",
+      "file": "routes_experience_cv.py",
+      "tables": [
+        "save_description"
+      ],
+      "endpoints": [
+        {
+          "method": "PUT",
+          "path": "/api/routes-experience-cv/api/experiences/save-description/{experience_id}/"
+        }
+      ],
+      "sql": "UPDATE \"routes_experience_cvs\" SET save_description = $1, updated_at = NOW() WHERE id = $2 RETURNING *;"
+    },
+    {
+      "label": "Create Routes Header Cv Headers",
+      "module": "Routes Header Cv",
+      "function": "createRoutes Header CvHeaders",
+      "purpose": "Insert new headers record linked to Routes Header Cv",
+      "file": "routes_header_cv.py",
+      "tables": [
+        "headers"
+      ],
+      "endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/routes-header-cv/api/headers/"
+        }
+      ],
+      "sql": "INSERT INTO \"headers\" (routes_header_cv_id, created_at) VALUES ($1, NOW()) RETURNING *;"
+    },
+    {
+      "label": "Create Routes Objective Cv Suggestions",
+      "module": "Routes Objective Cv",
+      "function": "createRoutes Objective CvSuggestions",
+      "purpose": "Insert new suggestions record linked to Routes Objective Cv",
+      "file": "routes_objective_cv.py",
+      "tables": [
+        "suggestions"
+      ],
+      "endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/routes-objective-cv/api/objectives/suggestions/"
+        }
+      ],
+      "sql": "INSERT INTO \"suggestions\" (routes_objective_cv_id, created_at) VALUES ($1, NOW()) RETURNING *;"
+    },
+    {
+      "label": "Update Routes Objective Cv Save_Description",
+      "module": "Routes Objective Cv",
+      "function": "updateRoutes Objective CvSave_Description",
+      "purpose": "Update save_description attribute on Routes Objective Cv",
+      "file": "routes_objective_cv.py",
+      "tables": [
+        "save_description"
+      ],
+      "endpoints": [
+        {
+          "method": "PUT",
+          "path": "/api/routes-objective-cv/api/objectives/save-description/{objective_id}/"
+        }
+      ],
+      "sql": "UPDATE \"routes_objective_cvs\" SET save_description = $1, updated_at = NOW() WHERE id = $2 RETURNING *;"
+    },
+    {
+      "label": "Create Routes Project Cv Projects",
+      "module": "Routes Project Cv",
+      "function": "createRoutes Project CvProjects",
+      "purpose": "Insert new projects record linked to Routes Project Cv",
+      "file": "routes_project_cv.py",
+      "tables": [
+        "projects"
+      ],
+      "endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/routes-project-cv/api/projects/"
+        }
+      ],
+      "sql": "INSERT INTO \"projects\" (routes_project_cv_id, created_at) VALUES ($1, NOW()) RETURNING *;"
+    },
+    {
+      "label": "Find Routes Project Cv by ID",
+      "module": "Routes Project Cv",
+      "function": "getRoutes Project CvById",
+      "purpose": "Fetch single Routes Project Cv record by unique ID",
+      "file": "routes_project_cv.py",
+      "tables": [
+        "generate_description"
+      ],
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/routes-project-cv/api/projects/generate-description/{project_id}/"
+        }
+      ],
+      "sql": "SELECT * FROM \"routes_project_cvs\" WHERE id = $1 LIMIT 1;"
+    },
+    {
+      "label": "Update Routes Project Cv Save_Description",
+      "module": "Routes Project Cv",
+      "function": "updateRoutes Project CvSave_Description",
+      "purpose": "Update save_description attribute on Routes Project Cv",
+      "file": "routes_project_cv.py",
+      "tables": [
+        "save_description"
+      ],
+      "endpoints": [
+        {
+          "method": "PUT",
+          "path": "/api/routes-project-cv/api/projects/save-description/{project_id}/"
+        }
+      ],
+      "sql": "UPDATE \"routes_project_cvs\" SET save_description = $1, updated_at = NOW() WHERE id = $2 RETURNING *;"
+    },
+    {
+      "label": "Create Routes Resume Cv Generate",
+      "module": "Routes Resume Cv",
+      "function": "createRoutes Resume CvGenerate",
+      "purpose": "Insert new generate record linked to Routes Resume Cv",
+      "file": "routes_resume_cv.py",
+      "tables": [
+        "generate"
+      ],
+      "endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/routes-resume-cv/api/cv/generate"
+        }
+      ],
+      "sql": "INSERT INTO \"generate\" (routes_resume_cv_id, created_at) VALUES ($1, NOW()) RETURNING *;"
+    },
+    {
+      "label": "Get Routes Resume Cv Pdf",
+      "module": "Routes Resume Cv",
+      "function": "getRoutes Resume CvPdf",
+      "purpose": "Fetch pdf for Routes Resume Cv module",
+      "file": "routes_resume_cv.py",
+      "tables": [
+        "pdf"
+      ],
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/routes-resume-cv/api/download-cv/pdf/"
+        }
+      ],
+      "sql": "SELECT * FROM \"pdf\" ORDER BY created_at DESC;"
+    },
+    {
+      "label": "Get Routes Resume Cv Docx",
+      "module": "Routes Resume Cv",
+      "function": "getRoutes Resume CvDocx",
+      "purpose": "Fetch docx for Routes Resume Cv module",
+      "file": "routes_resume_cv.py",
+      "tables": [
+        "docx"
+      ],
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/routes-resume-cv/api/download-cv/docx/"
+        }
+      ],
+      "sql": "SELECT * FROM \"docx\" ORDER BY created_at DESC;"
+    },
+    {
+      "label": "Find Routes Resume Cv by ID",
+      "module": "Routes Resume Cv",
+      "function": "getRoutes Resume CvById",
+      "purpose": "Fetch single Routes Resume Cv record by unique ID",
+      "file": "routes_resume_cv.py",
+      "tables": [
+        "download"
+      ],
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/routes-resume-cv/api/resumes/{file_id}/download"
+        }
+      ],
+      "sql": "SELECT * FROM \"routes_resume_cvs\" WHERE id = $1 LIMIT 1;"
+    },
+    {
+      "label": "Get Routes Resume Cv Regenerate_Cv",
+      "module": "Routes Resume Cv",
+      "function": "getRoutes Resume CvRegenerate_Cv",
+      "purpose": "Fetch regenerate_cv for Routes Resume Cv module",
+      "file": "routes_resume_cv.py",
+      "tables": [
+        "regenerate_cv"
+      ],
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/routes-resume-cv/api/regenerate-cv/"
+        }
+      ],
+      "sql": "SELECT * FROM \"regenerate_cv\" ORDER BY created_at DESC;"
+    },
+    {
+      "label": "Create Routes Skill Language Cv Skills_Languages",
+      "module": "Routes Skill Language Cv",
+      "function": "createRoutes Skill Language CvSkills_Languages",
+      "purpose": "Insert new skills_languages record linked to Routes Skill Language Cv",
+      "file": "routes_skill_language_cv.py",
+      "tables": [
+        "skills_languages"
+      ],
+      "endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/routes-skill-language-cv/api/skills-languages/"
+        }
+      ],
+      "sql": "INSERT INTO \"skills_languages\" (routes_skill_language_cv_id, created_at) VALUES ($1, NOW()) RETURNING *;"
+    },
+    {
+      "label": "Get Routes Skill Language Cv Suggestions",
+      "module": "Routes Skill Language Cv",
+      "function": "getRoutes Skill Language CvSuggestions",
+      "purpose": "Fetch suggestions for Routes Skill Language Cv module",
+      "file": "routes_skill_language_cv.py",
+      "tables": [
+        "suggestions"
+      ],
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/routes-skill-language-cv/api/skills/suggestions/"
+        }
+      ],
+      "sql": "SELECT * FROM \"suggestions\" ORDER BY created_at DESC;"
+    },
+    {
+      "label": "Update Routes Skill Language Cv Save",
+      "module": "Routes Skill Language Cv",
+      "function": "updateRoutes Skill Language CvSave",
+      "purpose": "Update save attribute on Routes Skill Language Cv",
+      "file": "routes_skill_language_cv.py",
+      "tables": [
+        "save"
+      ],
+      "endpoints": [
+        {
+          "method": "PUT",
+          "path": "/api/routes-skill-language-cv/api/skills/save/{skills_id}/"
+        }
+      ],
+      "sql": "UPDATE \"routes_skill_language_cvs\" SET save = $1, updated_at = NOW() WHERE id = $2 RETURNING *;"
+    },
+    {
+      "label": "Create Routes Volunteering Cv Volunteerings",
+      "module": "Routes Volunteering Cv",
+      "function": "createRoutes Volunteering CvVolunteerings",
+      "purpose": "Insert new volunteerings record linked to Routes Volunteering Cv",
+      "file": "routes_volunteering_cv.py",
+      "tables": [
+        "volunteerings"
+      ],
+      "endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/routes-volunteering-cv/api/volunteerings/"
+        }
+      ],
+      "sql": "INSERT INTO \"volunteerings\" (routes_volunteering_cv_id, created_at) VALUES ($1, NOW()) RETURNING *;"
+    },
+    {
+      "label": "Find Routes Volunteering Cv by ID",
+      "module": "Routes Volunteering Cv",
+      "function": "getRoutes Volunteering CvById",
+      "purpose": "Fetch single Routes Volunteering Cv record by unique ID",
+      "file": "routes_volunteering_cv.py",
+      "tables": [
+        "volunteerings_suggestions"
+      ],
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/routes-volunteering-cv/api/volunteerings-suggestions/{volunteering_id}/"
+        }
+      ],
+      "sql": "SELECT * FROM \"routes_volunteering_cvs\" WHERE id = $1 LIMIT 1;"
+    },
+    {
+      "label": "Update Routes Volunteering Cv Volunteerings_Save_Description",
+      "module": "Routes Volunteering Cv",
+      "function": "updateRoutes Volunteering CvVolunteerings_Save_Description",
+      "purpose": "Update volunteerings_save_description attribute on Routes Volunteering Cv",
+      "file": "routes_volunteering_cv.py",
+      "tables": [
+        "volunteerings_save_description"
+      ],
+      "endpoints": [
+        {
+          "method": "PUT",
+          "path": "/api/routes-volunteering-cv/api/volunteerings-save-description/{volunteering_id}/"
+        }
+      ],
+      "sql": "UPDATE \"routes_volunteering_cvs\" SET volunteerings_save_description = $1, updated_at = NOW() WHERE id = $2 RETURNING *;"
+    },
+    {
+      "label": "Get Routes Home Summary",
+      "module": "Routes Home",
+      "function": "getRoutes HomeSummary",
+      "purpose": "Fetch summary for Routes Home module",
+      "file": "routes_home.py",
+      "tables": [
+        "summary"
+      ],
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/routes-home/api/home/summary"
+        }
+      ],
+      "sql": "SELECT * FROM \"summary\" ORDER BY created_at DESC;"
+    },
+    {
+      "label": "Get Routes Home Interview_Sessions",
+      "module": "Routes Home",
+      "function": "getRoutes HomeInterview_Sessions",
+      "purpose": "Fetch interview_sessions for Routes Home module",
+      "file": "routes_home.py",
+      "tables": [
+        "interview_sessions"
+      ],
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/routes-home/api/home/interview-sessions"
+        }
+      ],
+      "sql": "SELECT * FROM \"interview_sessions\" ORDER BY created_at DESC;"
+    },
+    {
+      "label": "Find Routes Home by ID",
+      "module": "Routes Home",
+      "function": "getRoutes HomeById",
+      "purpose": "Fetch single Routes Home record by unique ID",
+      "file": "routes_home.py",
+      "tables": [
+        "details"
+      ],
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/routes-home/api/sessions/{session_id}/details"
+        }
+      ],
+      "sql": "SELECT * FROM \"routes_homes\" WHERE id = $1 LIMIT 1;"
+    },
+    {
+      "label": "Get Routes Home Download",
+      "module": "Routes Home",
+      "function": "getRoutes HomeDownload",
+      "purpose": "Fetch download for Routes Home module",
+      "file": "routes_home.py",
+      "tables": [
+        "download"
+      ],
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/routes-home/api/resumes/download"
+        }
+      ],
+      "sql": "SELECT * FROM \"download\" ORDER BY created_at DESC;"
+    },
+    {
+      "label": "Create Routes Hr Create",
+      "module": "Routes Hr",
+      "function": "createRoutes HrCreate",
+      "purpose": "Insert new create record linked to Routes Hr",
+      "file": "routes_hr.py",
+      "tables": [
+        "create"
+      ],
+      "endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/routes-hr/api/hr/interview/create"
+        }
+      ],
+      "sql": "INSERT INTO \"create\" (routes_hr_id, created_at) VALUES ($1, NOW()) RETURNING *;"
+    },
+    {
+      "label": "Update Routes Hr Questions",
+      "module": "Routes Hr",
+      "function": "updateRoutes HrQuestions",
+      "purpose": "Update questions attribute on Routes Hr",
+      "file": "routes_hr.py",
+      "tables": [
+        "questions"
+      ],
+      "endpoints": [
+        {
+          "method": "PUT",
+          "path": "/api/routes-hr/api/hr/interview/{interview_token}/questions/{index}"
+        }
+      ],
+      "sql": "UPDATE \"routes_hrs\" SET questions = $1, updated_at = NOW() WHERE id = $2 RETURNING *;"
+    },
+    {
+      "label": "Create Routes Hr Send",
+      "module": "Routes Hr",
+      "function": "createRoutes HrSend",
+      "purpose": "Insert new send record linked to Routes Hr",
+      "file": "routes_hr.py",
+      "tables": [
+        "send"
+      ],
+      "endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/routes-hr/api/hr/interview/{interview_token}/invitations/send"
+        }
+      ],
+      "sql": "INSERT INTO \"send\" (routes_hr_id, created_at) VALUES ($1, NOW()) RETURNING *;"
+    },
+    {
+      "label": "Find Routes Hr by ID",
+      "module": "Routes Hr",
+      "function": "getRoutes HrById",
+      "purpose": "Fetch single Routes Hr record by unique ID",
+      "file": "routes_hr.py",
+      "tables": [
+        "video_stream"
+      ],
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/routes-hr/api/hr/interview/video-stream/{interview_token}/{index}"
+        }
+      ],
+      "sql": "SELECT * FROM \"routes_hrs\" WHERE id = $1 LIMIT 1;"
+    },
+    {
+      "label": "Find Routes Hr by ID",
+      "module": "Routes Hr",
+      "function": "getRoutes HrById",
+      "purpose": "Fetch single Routes Hr record by unique ID",
+      "file": "routes_hr.py",
+      "tables": [
+        "answer"
+      ],
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/routes-hr/api/hr/interview/answer/{interview_token}/{index}"
+        }
+      ],
+      "sql": "SELECT * FROM \"routes_hrs\" WHERE id = $1 LIMIT 1;"
+    },
+    {
+      "label": "Update Routes Hr Review_Status",
+      "module": "Routes Hr",
+      "function": "updateRoutes HrReview_Status",
+      "purpose": "Update review_status attribute on Routes Hr",
+      "file": "routes_hr.py",
+      "tables": [
+        "review_status"
+      ],
+      "endpoints": [
+        {
+          "method": "PUT",
+          "path": "/api/routes-hr/api/hr/interview/{interview_token}/review-status"
+        }
+      ],
+      "sql": "UPDATE \"routes_hrs\" SET review_status = $1, updated_at = NOW() WHERE id = $2 RETURNING *;"
+    },
+    {
+      "label": "Get Routes Hr Dashboard",
+      "module": "Routes Hr",
+      "function": "getRoutes HrDashboard",
+      "purpose": "Fetch dashboard for Routes Hr module",
+      "file": "routes_hr.py",
+      "tables": [
+        "dashboard"
+      ],
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/routes-hr/api/hr/dashboard"
+        }
+      ],
+      "sql": "SELECT * FROM \"dashboard\" ORDER BY created_at DESC;"
+    },
+    {
+      "label": "Find Routes Hr by ID",
+      "module": "Routes Hr",
+      "function": "getRoutes HrById",
+      "purpose": "Fetch single Routes Hr record by unique ID",
+      "file": "routes_hr.py",
+      "tables": [
+        "participants"
+      ],
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/routes-hr/api/hr/interview/{interview_token}/participants"
+        }
+      ],
+      "sql": "SELECT * FROM \"routes_hrs\" WHERE id = $1 LIMIT 1;"
+    },
+    {
+      "label": "Find Routes Hr by ID",
+      "module": "Routes Hr",
+      "function": "getRoutes HrById",
+      "purpose": "Fetch single Routes Hr record by unique ID",
+      "file": "routes_hr.py",
+      "tables": [
+        "basic"
+      ],
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/routes-hr/api/hr/questions/basic/{interview_token}/"
+        }
+      ],
+      "sql": "SELECT * FROM \"routes_hrs\" WHERE id = $1 LIMIT 1;"
+    },
+    {
+      "label": "Create Routes Hr Client Login",
+      "module": "Routes Hr Client",
+      "function": "createRoutes Hr ClientLogin",
+      "purpose": "Insert new login record linked to Routes Hr Client",
+      "file": "routes_hr_client.py",
+      "tables": [
+        "login"
+      ],
+      "endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/routes-hr-client/api/hr/interview/login/{interview_token}"
+        }
+      ],
+      "sql": "INSERT INTO \"login\" (routes_hr_client_id, created_at) VALUES ($1, NOW()) RETURNING *;"
+    },
+    {
+      "label": "Create Routes Hr Client Answer",
+      "module": "Routes Hr Client",
+      "function": "createRoutes Hr ClientAnswer",
+      "purpose": "Insert new answer record linked to Routes Hr Client",
+      "file": "routes_hr_client.py",
+      "tables": [
+        "answer"
+      ],
+      "endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/routes-hr-client/api/hr/interview/{interview_token}/question/{index}/answer"
+        }
+      ],
+      "sql": "INSERT INTO \"answer\" (routes_hr_client_id, created_at) VALUES ($1, NOW()) RETURNING *;"
+    },
+    {
+      "label": "Create Routes Hr Client Upload",
+      "module": "Routes Hr Client",
+      "function": "createRoutes Hr ClientUpload",
+      "purpose": "Insert new upload record linked to Routes Hr Client",
+      "file": "routes_hr_client.py",
+      "tables": [
+        "upload"
+      ],
+      "endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/routes-hr-client/upload"
+        }
+      ],
+      "sql": "INSERT INTO \"upload\" (routes_hr_client_id, created_at) VALUES ($1, NOW()) RETURNING *;"
+    },
+    {
+      "label": "Find Routes Hr Client by ID",
+      "module": "Routes Hr Client",
+      "function": "getRoutes Hr ClientById",
+      "purpose": "Fetch single Routes Hr Client record by unique ID",
+      "file": "routes_hr_client.py",
+      "tables": [
+        "overall_score"
+      ],
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/routes-hr-client/api/hr/interview/{interview_token}/overall-score"
+        }
+      ],
+      "sql": "SELECT * FROM \"routes_hr_clients\" WHERE id = $1 LIMIT 1;"
+    },
+    {
+      "label": "Create Routes Interview Sessions",
+      "module": "Routes Interview",
+      "function": "createRoutes InterviewSessions",
+      "purpose": "Insert new sessions record linked to Routes Interview",
+      "file": "routes_interview.py",
+      "tables": [
+        "sessions"
+      ],
+      "endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/routes-interview/api/sessions/"
+        }
+      ],
+      "sql": "INSERT INTO \"sessions\" (routes_interview_id, created_at) VALUES ($1, NOW()) RETURNING *;"
+    },
+    {
+      "label": "Create Routes Interview Start",
+      "module": "Routes Interview",
+      "function": "createRoutes InterviewStart",
+      "purpose": "Insert new start record linked to Routes Interview",
+      "file": "routes_interview.py",
+      "tables": [
+        "start"
+      ],
+      "endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/routes-interview/api/sessions/{session_id}/start"
+        }
+      ],
+      "sql": "INSERT INTO \"start\" (routes_interview_id, created_at) VALUES ($1, NOW()) RETURNING *;"
+    },
+    {
+      "label": "Find Routes Interview by ID",
+      "module": "Routes Interview",
+      "function": "getRoutes InterviewById",
+      "purpose": "Fetch single Routes Interview record by unique ID",
+      "file": "routes_interview.py",
+      "tables": [
+        "questions"
+      ],
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/routes-interview/api/sessions/{session_id}/questions"
+        }
+      ],
+      "sql": "SELECT * FROM \"routes_interviews\" WHERE id = $1 LIMIT 1;"
+    },
+    {
+      "label": "Find Routes Interview by ID",
+      "module": "Routes Interview",
+      "function": "getRoutes InterviewById",
+      "purpose": "Fetch single Routes Interview record by unique ID",
+      "file": "routes_interview.py",
+      "tables": [
+        "next"
+      ],
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/routes-interview/api/sessions/{session_id}/questions/next"
+        }
+      ],
+      "sql": "SELECT * FROM \"routes_interviews\" WHERE id = $1 LIMIT 1;"
+    },
+    {
+      "label": "Create Routes Interview Answers",
+      "module": "Routes Interview",
+      "function": "createRoutes InterviewAnswers",
+      "purpose": "Insert new answers record linked to Routes Interview",
+      "file": "routes_interview.py",
+      "tables": [
+        "answers"
+      ],
+      "endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/routes-interview/api/sessions/{session_id}/answers"
+        }
+      ],
+      "sql": "INSERT INTO \"answers\" (routes_interview_id, created_at) VALUES ($1, NOW()) RETURNING *;"
+    },
+    {
+      "label": "Find Routes Interview by ID",
+      "module": "Routes Interview",
+      "function": "getRoutes InterviewById",
+      "purpose": "Fetch single Routes Interview record by unique ID",
+      "file": "routes_interview.py",
+      "tables": [
+        "feedback"
+      ],
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/routes-interview/api/sessions/{session_id}/answers/{question_id}/feedback"
+        }
+      ],
+      "sql": "SELECT * FROM \"routes_interviews\" WHERE id = $1 LIMIT 1;"
+    },
+    {
+      "label": "Create Routes Interview End",
+      "module": "Routes Interview",
+      "function": "createRoutes InterviewEnd",
+      "purpose": "Insert new end record linked to Routes Interview",
+      "file": "routes_interview.py",
+      "tables": [
+        "end"
+      ],
+      "endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/routes-interview/api/sessions/{session_id}/end"
+        }
+      ],
+      "sql": "INSERT INTO \"end\" (routes_interview_id, created_at) VALUES ($1, NOW()) RETURNING *;"
+    },
+    {
+      "label": "Find Routes Interview by ID",
+      "module": "Routes Interview",
+      "function": "getRoutes InterviewById",
+      "purpose": "Fetch single Routes Interview record by unique ID",
+      "file": "routes_interview.py",
+      "tables": [
+        "score"
+      ],
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/routes-interview/api/sessions/{session_id}/score"
+        }
+      ],
+      "sql": "SELECT * FROM \"routes_interviews\" WHERE id = $1 LIMIT 1;"
+    },
+    {
+      "label": "Get Main Docs",
+      "module": "Main",
+      "function": "getMainDocs",
+      "purpose": "Fetch docs for Main module",
+      "file": "main.py",
+      "tables": [
+        "docs"
+      ],
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/main/docs"
+        }
+      ],
+      "sql": "SELECT * FROM \"docs\" ORDER BY created_at DESC;"
+    }
+  ]
+}

@@ -11,12 +11,13 @@ from dependency_injector.wiring import inject , Provide
 @inject
 def get_validator_service(
     repo_interview_session_factory = Depends(Provide[ApplicationContainer.repos.interview_session_repository_factory.provider]),
-    repo_session_factory = Depends(Provide[ApplicationContainer.repos.session_redis_repository_factory.provider])
+    repo_session_factory = Depends(Provide[ApplicationContainer.repos.session_redis_repository_factory.provider]),
+    repo_hr_session_factory = Depends(Provide[ApplicationContainer.repos.hr_interview_session_repository_factory.provider])
 )-> InterviewValidatorService: 
     repo_session_interview = repo_interview_session_factory()
     repo_session = repo_session_factory()
-    return InterviewValidatorService(repo_session_interview=repo_session_interview , repo_session =repo_session)
-
+    repo_hr_session = repo_hr_session_factory()
+    return InterviewValidatorService(repo_session_interview=repo_session_interview , repo_session =repo_session , repo_hr_session = repo_hr_session)
 
 @inject
 def get_interview_session_service(

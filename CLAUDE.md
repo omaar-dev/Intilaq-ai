@@ -12,7 +12,6 @@ This repository contains:
 
 - A FastAPI backend (`backend/`)
 - Multiple event-driven microservices (`services/`)
-- A standalone Speech-to-Text service (`speech_to_text_service/`)
 
 There is no frontend in this repository.
 

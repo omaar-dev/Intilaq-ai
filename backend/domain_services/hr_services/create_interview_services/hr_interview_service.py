@@ -1,115 +1,336 @@
+import asyncio
+import random
+from re import A
 import uuid
 from datetime import datetime, timezone
 
 from backend.core.base_service import TraceableService
+from backend.data_access.mongo.hr.hr_interview_client_repository import HRClientSessionRepository
+from backend.enums.workflow.media_enum import MediaEnum
+from backend.utils.generate_ulid_utils import generate_ulid
 from backend.utils.response_schemas import success_response, error_response
-from backend.data_access.mongo.hr.hr_interview_repository import HRInterviewRepository
+from backend.data_access.mongo.hr.hr_interview_repository import HRInterviewSessionRepository
 from backend.domain_services.ai_services.gemini_ai_service import  GeminiAIService
-
+from backend.dtos.hr_dtos.hr_question_session_dto import HRQuestionSessionDTO
+from backend.dtos.hr_dtos.hr_interview_session_dto import HRInterviewSessionDTO
 class HRInterviewService(TraceableService):
-    def __init__(self, hr_repo: HRInterviewRepository , gemini_service : GeminiAIService):
-        self.hr_repo = hr_repo
+    def __init__(self, repo_hr_session: HRInterviewSessionRepository , gemini_service : GeminiAIService , repo_client_session :HRClientSessionRepository):
+        self.repo_hr_session = repo_hr_session
         self.gemini_service = gemini_service
+        self.repo_client_session = repo_client_session
 
-    async def create_metadata(self, request, hr_id: int):
-        interview_token = uuid.uuid4().hex
-        interview_data = {
-            "interview_token": interview_token,
-            "job_title": request.job_title,
-            "level": request.level,
-            "job_requirements": request.job_requirements,
-            "date_range": request.date_range,
-            "time": request.time,
-            "hr_id": hr_id,
-            "created_at": datetime.now(timezone.utc)
-        }
-        await self.hr_repo.insert_interview(interview_data)
-
-        ai_questions_raw = await self.gemini_service.generate_questions_for_hr(
-            job_name=request.job_title,
-            job_level=request.level,
-            job_requirements=request.job_requirements or ""
-        )
-        questions = [q.strip() for q in ai_questions_raw.split("\n") if q.strip()]
-
-
-        questions_with_answers = []
-        for i, q in enumerate(questions):
-            best_answer = await self.gemini_service.generate_best_answer(q)
-            questions_with_answers.append({
-                "index": i ,
-                "question": q,
-                "response_type": "text",
-                "time_limit": None,
-                "ideal_answer": best_answer
-            })
-
-        question_doc = {
-            "interview_token": interview_token,
-            "hr_id": hr_id,
-            "questions": questions_with_answers,
-            "created_at": datetime.now(timezone.utc)
-        }
-
-        await self.hr_repo.insert_questions(question_doc)
-
-        return success_response(code=201, data={
-            "message": "Interview metadata and AI questions created successfully.",
-            "interview_token": interview_token,
-            "ai_questions": [f"{i + 1}. {q['question']}" for i, q in enumerate(questions_with_answers)]
-        })
-
-    async def update_question(self, interview_token: str, index: int, update_data):
-        doc = await self.hr_repo.find_question_doc(interview_token)
-        if not doc:
-            return error_response(code=404, error_message="Interview not found.")
-
-        questions = doc.get("questions", [])
-        if index < 0 or index >= len(questions):
-            return error_response(code=404, error_message="Question index out of range.")
-
-        existing = questions[index]
-
-        new_question_text = (update_data.question_text or existing["question"]).strip()
-        new_response_type = update_data.response_type or existing["response_type"]
-        new_time_limit = update_data.time_limit if update_data.time_limit is not None else existing["time_limit"]
-
-        if new_question_text != existing["question"]:
-            new_ideal_answer = await self.gemini_service.generate_best_answer(new_question_text)
-        else:
-            new_ideal_answer = existing.get("ideal_answer")
-
-        updated_fields = {
-            "question": new_question_text,
-            "response_type": new_response_type,
-            "time_limit": new_time_limit,
-            "ideal_answer": new_ideal_answer
-        }
-
-        await self.hr_repo.update_question_by_index(interview_token, index, updated_fields)
-
-        return success_response(code=200, data={**existing, **updated_fields})
-
-    async def get_all_basic_questions(self, interview_token: str):
-        question_map = await self.hr_repo.get_all_basic_questions_by_token(interview_token)
-        if not question_map:
-            return error_response(code=404, error_message="No questions found for this token")
-
-        return success_response(code=200, data={"questions": question_map})
-
-    async def get_unified_answer_by_index(
+    async def _generate_best_answer(self , question : HRQuestionSessionDTO)-> str :
+        response  = await self.gemini_service.generate_best_answer(question.question) 
+        return response ["answer"]
+    
+    async def _generate_answers_background(
             self,
             interview_token: str,
-            user_email: str,
-            index: int
-    ):
-        result = await self.hr_repo.get_unified_answer_by_index(
-            interview_token=interview_token,
-            user_email=user_email,
-            index=index
+            questions: list[HRQuestionSessionDTO],
+        ):
+            semaphore = asyncio.Semaphore(2)
+
+            await asyncio.gather(
+                *(
+                    self._process_question(
+                        semaphore=semaphore,
+                        interview_token=interview_token,
+                        question=question,
+                    )
+                    for question in questions
+                )
+            )
+            
+    async def _generate_questions(self,job_data,) -> list[dict]:
+
+            questions = await self.gemini_service.generate_questions_for_hr(
+                job_name=job_data.job_title,
+                job_level=job_data.level,
+                job_requirements=job_data.job_requirements
+            
+            )
+
+            if not questions:
+                raise ValueError("No questions generated.")
+
+            return questions
+    
+   
+    async def _build_questions(self , ai_questions : list[dict])-> list[HRQuestionSessionDTO]:
+
+        questions : list[HRQuestionSessionDTO] = []
+
+        for index ,question  in enumerate(ai_questions):
+            questions.append(HRQuestionSessionDTO(
+                question_id=generate_ulid(),
+                question_index=index,
+                question=question["question"],
+                media_type =MediaEnum.PENDING.value,
+                time_limit= 120,
+                ideal_answer=None,
+            ))
+        return questions
+    
+    def _build_session (self ,interview_token: str, hr_id : int , level: str ,job_title : str ,job_requirements : str  ,interview_time : str , date_range: str ,questions: list[HRQuestionSessionDTO])-> HRInterviewSessionDTO: 
+        return HRInterviewSessionDTO(
+            interview_token = interview_token,
+            hr_id=hr_id,
+            level=level,
+            job_title=job_title,
+            job_requirements=job_requirements ,
+            questions=questions,
+            interview_time = interview_time ,
+            date_range = date_range , 
+            created_at=datetime.now(timezone.utc)
         )
 
-        if not result:
-            return error_response(code=404, error_message="No answer found for given index.")
 
-        return success_response(code=200, data=result)
+    async def _save_session(self, session: HRInterviewSessionDTO):
+   
+        await self.repo_hr_session.create_session(session=session)
+
+    async def _save_generated_answer(self , interview_token: str , question: HRQuestionSessionDTO, answer: str): ## editing here 
+            question.ideal_answer = answer
+
+            await self.repo_hr_session.update_question(interview_token=interview_token , question=question)
+
+    
+
+    async def _process_question(self ,semaphore: asyncio.Semaphore,interview_token: str , question: HRQuestionSessionDTO): 
+       async with semaphore:
+
+        for attempt in range(2):
+
+            try:
+                answer = await self._generate_best_answer(question)
+
+                await self._save_generated_answer(
+                    interview_token=interview_token,
+                    question=question,
+                    answer=answer,
+                )
+
+                return
+
+            except Exception as e:
+
+                message = str(e)
+
+                if (
+                    "429" in message
+                    or "quota" in message.lower()
+                ):
+                    delay = self._extract_retry_delay(message)
+                else:
+                    delay = (
+                        (2 ** attempt)
+                        + random.uniform(0.5, 1.5)
+                    )
+
+                if attempt == 1:
+                    raise
+
+                await asyncio.sleep(delay)
+
+    def _start_background_generation(
+                    self,
+                    session: HRInterviewSessionDTO,
+                ):
+                    asyncio.create_task(
+                        self._generate_answers_background(
+                            interview_token=session.interview_token,
+                            questions=session.questions,
+                        )
+                    )
+
+    async def create_session(
+        self,
+        request,
+        hr_id: int,
+    ):
+        
+        try:
+            ai_questions = await self._generate_questions(
+                job_data=request,
+            )
+
+            questions = await self._build_questions(
+                ai_questions=ai_questions,
+            )
+            interview_token=generate_ulid()
+
+            session = self._build_session(
+                interview_token = interview_token,
+                hr_id=hr_id,
+                job_title=request.job_title,
+                level=request.level,
+                job_requirements=request.job_requirements,
+                interview_time=request.interview_time,
+                date_range=request.date_range,
+                questions=questions,
+            )
+
+            await self._save_session(session)
+
+            self._start_background_generation(session)
+
+            return success_response(
+                                code=201,
+                                data={
+                                     "interview_token": session.interview_token,
+                                    "questions": [
+                                        q.to_document()
+                                        for q in session.questions
+                                    ]
+                                },
+                            )
+            
+
+        except Exception as e:
+            return error_response(
+                code=500,
+                error_message=str(e),
+            )
+
+
+
+
+
+    async def update_question(
+        self,
+        interview_token: str,
+        hr_id: int,
+        question_id: str,
+        update_data,
+    ):
+        try:
+            session = await self.validator.validate_and_sync_hr_session(
+                interview_token=interview_token,
+                hr_id=hr_id,
+            )
+
+            question = next(
+                (
+                    q
+                    for q in session.questions
+                    if q.question_id == question_id
+                ),
+                None,
+            )
+
+            if question is None:
+                return error_response(
+                    code=404,
+                    error_message="Question not found.",
+                )
+
+            question_changed = False
+
+            if (
+                update_data.question is not None
+                and update_data.question.strip() != question.question
+            ):
+                question.question = update_data.question.strip()
+                question_changed = True
+
+            if update_data.media_type is not None:
+                question.media_type = update_data.media_type
+
+            if update_data.time_limit is not None:
+                question.time_limit = update_data.time_limit
+
+            if question_changed:
+                answer = await self._generate_best_answer(question)
+
+                await self._save_generated_answer(
+                    interview_token=interview_token,
+                    question=question,
+                    answer=answer,
+                )
+            else:
+                await self.repo_hr_session.update_question(
+                    interview_token=interview_token,
+                    question=question,
+                )
+
+            return success_response(
+                code=200,
+                data=question.to_document(),
+            )
+
+        except ValueError as e:
+            return error_response(
+                code=404,
+                error_message=str(e),
+            )
+
+        except Exception as e:
+            return error_response(
+                code=500,
+                error_message=str(e),
+            )
+
+
+
+
+    async def get_all_basic_questions(self, interview_token: str , hr_id : int):
+        session = await self.validator.validate_and_sync_hr_session(
+                    interview_token=interview_token,
+                    hr_id=hr_id,
+                )
+        if not session:
+            return error_response(code=404, error_message="No session found for this token")
+
+        return success_response(
+                                code=200,
+                                data={
+                                    "questions": [
+                                        {
+                                            "question_id": q.question_id,
+                                            "question_index": q.question_index,
+                                            "question": q.question,
+                                            "media_type": q.media_type,
+                                            "time_limit": q.time_limit,
+                                        }
+                                        for q in session.questions
+                                    ]
+                                },
+                            )
+    
+
+    async def get_question_answer(
+        self,
+        interview_token: str,
+        user_email: str,
+        question_id: str,
+    ):
+        client_session = await self.repo_client_session.get_client_session(
+            interview_token=interview_token,
+            user_email=user_email,
+        )
+
+        if client_session is None:
+            return error_response(
+                code=404,
+                error_message="Client session not found.",
+            )
+
+        answer = next(
+            (
+                a
+                for a in client_session.answer
+                if a.question_id == question_id
+            ),
+            None,
+        )
+
+        if answer is None:
+            return error_response(
+                code=404,
+                error_message="Question answer not found.",
+            )
+
+        return success_response(
+            code=200,
+            data=answer.to_document(),
+        )

@@ -176,7 +176,7 @@ class GeminiAIService(TraceableService):
             level: Optional[str] = None,
             job_description: Optional[str] = None
         ) -> list[dict]:
-
+        # job_name: str, job_level: str, job_requirements: str)
             system_message = (
                 "You are a professional interview assistant specializing in crafting comprehensive and role-specific interview questions. "
                 "Your responsibility is to generate 10 targeted virtual interview questions for the given role. "
@@ -210,20 +210,50 @@ class GeminiAIService(TraceableService):
             except Exception as e:
                 raise Exception(f"Error generating questions: {str(e)}")
 
-    async def generate_questions_for_hr(self, job_name: str, job_level: str, job_requirements: str) -> str:
+    async def generate_questions_for_hr(
+        self,
+        job_name: str,
+        job_level: str,
+        job_requirements: str
+    ) -> list[dict]:
+
         system_message = (
-            f"Generate exactly 10 unique technical interview questions for a {job_level} {job_name} role "
-            f"based on these job requirements: {job_requirements}.\n"
-            "Return only the questions, each on a new line, without numbering, labels, explanations, or additional formatting."
+            "You are a professional interview assistant specializing in crafting comprehensive and role-specific interview questions. "
+            "Your responsibility is to generate 10 targeted virtual interview questions for the given role. "
+            "If a job description is provided, seamlessly integrate its details to refine the questions. "
+            "Focus on evaluating the candidate's technical skills and expertise relevant to the role. "
         )
-        user = f"Generate 10 interview questions for a {job_level} {job_name} role."
-        prompt = f"System: {system_message}\nHuman: {user}"
+
+        if job_requirements:
+            user = (
+                f"Generate interview questions for the role of '{job_level} {job_name}' "
+                f"based on the following job description:\n{job_requirements}"
+            )
+        else:
+            user = (
+                f"Generate interview questions for the role of '{job_level} {job_name}'."
+            )
+
+        format_instruction = """
+            Return the result as a valid JSON array only, with exactly 10 items.
+            Each item must follow this format:
+            {"id": "q1", "question": "..."}
+
+            Rules:
+            - Do not include any explanations or extra text
+            - Do not include numbering like 1,2,3
+            - Do not include markdown or code blocks
+            - Ensure valid JSON format
+            """
+
+        prompt = f"{system_message}\n{user}\n{format_instruction}"
 
         try:
             response = await self.model.generate_content_async(prompt)
-            return response.text.strip()
+            return self.safe_parse(response.text)
+
         except Exception as e:
-            raise HTTPException(status_code=500, detail=f"AI generation failed: {str(e)}")
+            raise Exception(f"Error generating questions: {str(e)}")
 
     async def generate_best_answer(self, question: str) -> dict:
         system_message = (

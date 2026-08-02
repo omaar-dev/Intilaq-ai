@@ -11,6 +11,12 @@ class SessionRedisRepository:
             await self.redis.sadd(f"user:{user_id}:sessions", session_id)
         except Exception as e:
             raise HTTPException(status_code=500, detail=f"Failed to add session_id: {e}")
+        
+    async def add_hr_interview_tokens(self, hr_id: str, interview_token: str):
+        try:
+            await self.redis.sadd(f"hr:{hr_id}:interview_token", interview_token)
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=f"Failed to add interview_token: {e}")
 
     async def get_user_session_ids(self, user_id: str) -> Set[int]:
         try:
@@ -18,6 +24,13 @@ class SessionRedisRepository:
             return {str(sid) for sid in session_ids} if session_ids else set()
         except Exception as e:
             raise HTTPException(status_code=500, detail=f"Failed to get session_ids: {e}")
+
+    async def get_hr_interview_tokens(self, hr_id: int) -> Set[str]:
+            try:
+                tokens = await self.redis.smembers(f"hr:{hr_id}:interview_token")
+                return {str(sid) for sid in tokens} if tokens else set()
+            except Exception as e:
+                raise HTTPException(status_code=500, detail=f"Failed to get tokens: {e}")
 
     async def remove_user_session_id(self, user_id: str, session_id: str):
         try:

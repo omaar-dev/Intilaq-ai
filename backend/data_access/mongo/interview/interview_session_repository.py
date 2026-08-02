@@ -46,8 +46,6 @@ class InterviewSessionRepository(TraceableService):
        return [InterviewSessionDTO.from_document(document) for document in documents]
     
 
-
-
     ## Questions Operations 
 
     async def get_question(self , session_id:str , question_id : str ):
