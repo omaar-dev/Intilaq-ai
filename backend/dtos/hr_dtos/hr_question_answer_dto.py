@@ -1,7 +1,6 @@
 from dataclasses import dataclass
 from typing import Any
 
-from backend.enums.workflow.media_enum import MediaEnum
 
 
 @dataclass(slots=True)
@@ -12,7 +11,7 @@ class HRQuestionAnswerDTO:
 
     question_index : int 
 
-    media_type : MediaEnum = MediaEnum.PENDING
+    media_type : str  | None = None 
 
     media_id : str  | None = None 
 
@@ -20,15 +19,18 @@ class HRQuestionAnswerDTO:
 
     transcript : str | None = None 
 
+    similarity_score : float | None = None 
+
     @classmethod
     def from_document(cls , document:dict[str,Any])-> "HRQuestionAnswerDTO":  
             return cls(
                 question_id  = document["question_id"],
                 question_index = document["question_index"],
-                media_type =MediaEnum( document.get("media_type" , MediaEnum.PENDING)),
+                media_type=document.get("media_type"),
                 media_id  = document.get("media_id"),
                 answer_text = document.get("answer_text"),
                 transcript = document.get("transcript"),
+                similarity_score = document.get("similarity_score")
                 
             ) 
         
@@ -36,10 +38,11 @@ class HRQuestionAnswerDTO:
             return {
                 "question_id": self.question_id,
                 "question_index": self.question_index,
-                "media_type": self.media_type.value,
+                "media_type": self.media_type,
                 "media_id": self.media_id,
                 "answer_text": self.answer_text,
-                "transcript": self.transcript,          
+                "transcript": self.transcript,
+                "similarity_score": self.similarity_score          
             }
 
 

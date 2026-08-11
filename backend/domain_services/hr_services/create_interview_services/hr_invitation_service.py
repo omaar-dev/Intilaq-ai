@@ -35,7 +35,7 @@ class HRInvitationService(TraceableService):
         try:
             parsed_date = datetime.strptime(raw_date, "%Y-%m-%d")
         except Exception:
-            parsed_date = datetime.now(timezone.utc),
+            parsed_date = datetime.now(timezone.utc)
 
         hr_id = doc.get("hr_id")
 

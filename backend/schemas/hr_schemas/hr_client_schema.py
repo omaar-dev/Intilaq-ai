@@ -6,4 +6,4 @@ class InterviewLoginRequest(BaseModel):
     email: EmailStr
 
 class InterviewAnswerRequest(BaseModel):
-    text_answer: Optional[str] = None
+    answer_text: Optional[str] = None

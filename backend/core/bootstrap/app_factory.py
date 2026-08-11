@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from contextlib import asynccontextmanager
 from backend.core.bootstrap.di_setup import make_container
-from backend.core.providers.domain_providers import auth_providers, cv_providers, home_providers, hr_providers, hr_summary_service_provider, interview_providers, refresh_token_provider, token_provider, user_provider
+from backend.core.providers.domain_providers import auth_providers, cv_providers, home_providers, hr_dashboard_service_provider, hr_providers, interview_providers, refresh_token_provider, token_provider, user_provider
 from backend.core.providers.data_access_providers import cv_providers as data_cv_providers
 from backend.core.providers.data_access_providers import home_providers as data_home_providers
 from backend.core.providers.data_access_providers import hr_providers as data_hr_providers
@@ -46,7 +46,7 @@ def create_app() -> FastAPI:
     container.wire(modules = [auth_providers ,
                               cv_providers , 
                               home_providers , hr_providers 
-                               ,hr_summary_service_provider ,
+                               ,hr_dashboard_service_provider ,
                                 interview_providers , 
                                  token_provider ,
                                   user_provider ,

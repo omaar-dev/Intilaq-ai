@@ -9,3 +9,7 @@ class MediaEnum(Enum):
     AUDIO = "AUDIO"
 
     PENDING = "PENDING"
+
+    TEXT = "TEXT"
+
+

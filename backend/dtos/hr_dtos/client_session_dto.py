@@ -21,9 +21,11 @@ class ClientSessionDTO:
 
     answers : list[HRQuestionAnswerDTO]
 
-    review_status : ReviewEnum = ReviewEnum.PENDING  
+    review_status : str | None = None 
 
     overall_score : float | None = None 
+
+    evaluation_status : str | None  = None 
 
     # answer : QuestionAnswerDTO = field(default_factory=QuestionAnswerDTO) 
 
@@ -35,7 +37,8 @@ class ClientSessionDTO:
                 username = document["username"],
                 user_email = document["user_email"],
                 login_time  = document["login_time"],
-                review_status = ReviewEnum( document.get("review_status",ReviewEnum.PENDING)),
+                review_status = document.get("review_status"),
+                evaluation_status = document.get("evaluation_status"),
                 overall_score = document.get("overall_score"),
                 answers = [HRQuestionAnswerDTO.from_document(a) for a in document.get("answers" , [])],
                 
@@ -50,8 +53,9 @@ class ClientSessionDTO:
                 "username":self.username ,
                 "user_email": self.user_email,
                 "login_time":self.login_time,
-                "review_status":self.review_status.value,
+                "review_status":self.review_status,
                 "overall_score":self.overall_score,
+                "evaluation_status": self.evaluation_status , 
                 "answers":[a.to_document() for a in self.answers] ,
             }
 

@@ -101,7 +101,7 @@ class SubmitInterviewAnswerService(TraceableService):
 
     async def _publish_event (self , session_id , question_id , user_id , media_id , media_type):
          event = EventEnvelope(
-                event_name="interview.answer.submitted",
+                event_name="whisper.requested",
                 version=1,
                 occurred_at=datetime.now(timezone.utc),
                 idempotency_key=generate_ulid(),

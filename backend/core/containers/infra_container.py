@@ -53,14 +53,22 @@ class InfraContainer(containers.DeclarativeContainer):
         client=mongo_client,
     )
  
-    hr_video_bucket = providers.Singleton(
-        AsyncIOMotorGridFSBucket,
-        db=mongo_hr_db,
-    )
+    # hr_video_bucket = providers.Singleton(
+    #     AsyncIOMotorGridFSBucket,
+    #     db=mongo_hr_db,
+    # )
+    hr_bucket = providers.Singleton(
+    lambda database: AsyncIOMotorGridFSBucket(database),
+    database=mongo_hr_db,
+     )
     interview_bucket = providers.Singleton(
     lambda database: AsyncIOMotorGridFSBucket(database),
     database=mongo_interview_db,
      )
+
+
+
+
 
     resumes_bucket = providers.Singleton(
         lambda database: AsyncIOMotorGridFSBucket(database),

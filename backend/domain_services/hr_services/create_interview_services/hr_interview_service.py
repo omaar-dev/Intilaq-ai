@@ -1,9 +1,6 @@
 import asyncio
 import random
-from re import A
-import uuid
 from datetime import datetime, timezone
-
 from backend.core.base_service import TraceableService
 from backend.data_access.mongo.hr.hr_interview_client_repository import HRClientSessionRepository
 from backend.enums.workflow.media_enum import MediaEnum
@@ -13,12 +10,14 @@ from backend.data_access.mongo.hr.hr_interview_repository import HRInterviewSess
 from backend.domain_services.ai_services.gemini_ai_service import  GeminiAIService
 from backend.dtos.hr_dtos.hr_question_session_dto import HRQuestionSessionDTO
 from backend.dtos.hr_dtos.hr_interview_session_dto import HRInterviewSessionDTO
+from backend.domain_services.interview_services.validator_service import InterviewValidatorService
 class HRInterviewService(TraceableService):
-    def __init__(self, repo_hr_session: HRInterviewSessionRepository , gemini_service : GeminiAIService , repo_client_session :HRClientSessionRepository):
+    def __init__(self, repo_hr_session: HRInterviewSessionRepository , gemini_service : GeminiAIService , repo_client_session :HRClientSessionRepository , validator : InterviewValidatorService):
         self.repo_hr_session = repo_hr_session
         self.gemini_service = gemini_service
         self.repo_client_session = repo_client_session
-
+        self.validator = validator
+        
     async def _generate_best_answer(self , question : HRQuestionSessionDTO)-> str :
         response  = await self.gemini_service.generate_best_answer(question.question) 
         return response ["answer"]
@@ -41,6 +40,7 @@ class HRInterviewService(TraceableService):
                 )
             )
             
+                           
     async def _generate_questions(self,job_data,) -> list[dict]:
 
             questions = await self.gemini_service.generate_questions_for_hr(
@@ -65,7 +65,7 @@ class HRInterviewService(TraceableService):
                 question_id=generate_ulid(),
                 question_index=index,
                 question=question["question"],
-                media_type =MediaEnum.PENDING.value,
+                media_type ="pending",
                 time_limit= 120,
                 ideal_answer=None,
             ))
@@ -302,8 +302,16 @@ class HRInterviewService(TraceableService):
         self,
         interview_token: str,
         user_email: str,
-        question_id: str,
+        index:int ,
+        hr_id: int
     ):
+        session = await self.validator.validate_and_sync_hr_session(
+                    interview_token=interview_token,
+                    hr_id=hr_id,
+                )
+        if not session:
+            return error_response(code=404, error_message="No session found for this token")
+        
         client_session = await self.repo_client_session.get_client_session(
             interview_token=interview_token,
             user_email=user_email,
@@ -318,19 +326,62 @@ class HRInterviewService(TraceableService):
         answer = next(
             (
                 a
-                for a in client_session.answer
-                if a.question_id == question_id
+                for a in client_session.answers
+                if a.question_index == index
             ),
             None,
         )
+        question = next(
+                (
+                    q
+                    for q in session.questions
+                    if q.question_index == index
+                ),
+                None,
+            )
 
         if answer is None:
             return error_response(
                 code=404,
                 error_message="Question answer not found.",
             )
+        
+        if question is None:
+            return error_response(
+                code=404,
+                error_message="Questions not found.",
+            )
+
+        if answer.media_type == "video":
+            data = {
+                "question_index": question.question_index,
+                "question_id": question.question_id,
+                "media_type": answer.media_type,
+                "media_id": answer.media_id,
+                "time_limit": question.time_limit,
+                "question": question.question,
+                "ideal_answer": question.ideal_answer,
+                "transcript": answer.transcript,
+            }
+
+        elif answer.media_type == "text":
+            data = {
+                "question_index": question.question_index,
+                "question_id": question.question_id,
+                "media_type": answer.media_type,
+                "time_limit": question.time_limit,
+                "question": question.question,
+                "ideal_answer": question.ideal_answer,
+                "answer_text": answer.answer_text,
+            }
+
+        else:
+            return error_response(
+                code=400,
+                error_message=f"Unsupported media type: {answer.media_type}",
+            )
 
         return success_response(
             code=200,
-            data=answer.to_document(),
+            data=data,
         )

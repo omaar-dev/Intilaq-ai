@@ -1,6 +1,8 @@
 
 from dataclasses import dataclass
-from typing import Any 
+from typing import Any
+
+from backend.enums.workflow.media_enum import MediaEnum 
 
 @dataclass(slots= True)
 
@@ -13,10 +15,10 @@ class HRQuestionSessionDTO:
 
     question : str 
 
-    media_type : str 
-
     time_limit : int 
 
+    media_type : str  | None = None 
+    
     ideal_answer : str  | None = None 
 
 
@@ -27,7 +29,7 @@ class HRQuestionSessionDTO:
                 question_id  = document["question_id"],
                 question_index = document["question_index"],
                 question  = document["question"],
-                media_type = document["media_type"],
+                media_type=document.get("media_type"),
                 ideal_answer = document.get("ideal_answer"),
                 time_limit = document["time_limit"],
                 

@@ -2,6 +2,7 @@ from dependency_injector import containers  , providers
 from backend.domain_services.cv_services.cv_snapshot_builder_service import CVSnapshotBuilder
 from backend.domain_services.cv_services.cv_download_service import CVDownloadService
 from backend.domain_services.interview_services.validator_service import InterviewValidatorService
+from backend.domain_services.media_services.text_validation_service import TextValidationService
 from backend.domain_services.token_services.token_service import TokenService
 from backend.domain_services.token_services.refresh_token_service import RefreshTokenService
 from backend.domain_services.media_services.media_validation_service import MediaValidationService
@@ -25,7 +26,7 @@ class ServicesContainer (containers.DeclarativeContainer):
         InterviewValidatorService,
         repo_session_interview=repos.interview_session_repository_factory,
         repo_session=repos.session_redis_repository_factory,
-        repo_hr_session = repos.hr_interview_session_repository
+        repo_hr_session = repos.hr_interview_session_repository_factory
     )
 
 
@@ -37,4 +38,5 @@ class ServicesContainer (containers.DeclarativeContainer):
 
     media_service = providers.Factory(MediaValidationService)
 
+    text_service = providers.Factory(TextValidationService)
     

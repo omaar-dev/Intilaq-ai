@@ -355,3 +355,21 @@ class GeminiAIService(TraceableService):
         except ValueError as e:
             print(f"[Gemini] TF-IDF Vectorizer failed: {e}")
             return 0.0
+        
+
+    def analyze_similarity_score_hr(self, answer: str, ideal_answer: str) -> float:
+
+            if not answer.strip() or not ideal_answer.strip():
+                return 0.0
+
+            combined = f"{answer} {ideal_answer}".strip().lower()
+            if len(combined.split()) < 3:
+                return 0.0
+
+            try:
+                vectorizer = TfidfVectorizer(stop_words="english").fit_transform([answer, ideal_answer])
+                similarity_matrix = cosine_similarity(vectorizer[0:1], vectorizer[1:2])
+                return round(similarity_matrix[0][0] * 10, 2)
+            except ValueError as e:
+                print(f"[Gemini] TF-IDF Vectorizer failed: {e}")
+                return 0.0

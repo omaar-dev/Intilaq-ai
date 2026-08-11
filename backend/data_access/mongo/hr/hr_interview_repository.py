@@ -1,5 +1,7 @@
 from datetime import datetime, timezone
 from typing import Optional
+
+from pymongo import ASCENDING
 from backend.dtos.hr_dtos.client_session_dto import ClientSessionDTO
 from backend.dtos.hr_dtos.hr_interview_session_dto import HRInterviewSessionDTO
 from motor.motor_asyncio import AsyncIOMotorDatabase
@@ -64,4 +66,57 @@ class HRInterviewSessionRepository:
          if result.matched_count == 0 : 
               raise ValueError("Question not found.")
          
+    async def is_candidate(
+        self,
+        interview_token: str,
+        candidate_email: str,
+    ) -> bool:
 
+        document = await self.collection.find_one(
+            {
+                "interview_token": interview_token,
+                "candidate_emails": candidate_email,
+            },
+            {
+                "_id": 1,
+            },
+        )
+
+        return document is not None
+
+
+
+    async def create_indexes(self):
+
+            await self.collection.create_index(
+                [("interview_token", ASCENDING)],
+                unique=True,
+                name="idx_interview_token",
+            )
+
+            await self.collection.create_index(
+                [("hr_id", ASCENDING)],
+                name="idx_hr_id",
+            )
+            await self.collection.create_index(
+                [
+                    ("interview_token", ASCENDING),
+                    ("hr_id", ASCENDING),
+                ],
+                name="idx_interview",
+            )
+            await self.collection.create_index(
+                [
+                    ("interview_token", ASCENDING),
+                    ("questions.question_id", ASCENDING),
+                ],
+                name="idx_interview_question",
+            )
+
+            await self.collection.create_index(
+                [
+                    ("interview_token", ASCENDING),
+                    ("candidate_emails", ASCENDING),
+                ],
+                name="idx_interview_candidate",
+            )
