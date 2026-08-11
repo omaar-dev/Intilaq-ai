@@ -21,23 +21,23 @@ class FFmpegAudioExtractor(TraceableService , AudioExtractorContract):
 
     async def extract(
         self,
-        input_path: Path,
-        output_path: Path,
+        source: Path,
+        destination: Path,
     ) -> Path:
 
         command = [
             "ffmpeg",
             "-i",
-            str(input_path),
+            str(source),
             "-vn",
             "-c:a",
             self.codec,
             "-b:a",
             self.bitrate,
-            str(output_path),
+            str(destination),
             "-y",
         ]
 
         await self.runner.run(command)
 
-        return output_path
+        return destination

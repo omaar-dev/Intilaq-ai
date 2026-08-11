@@ -7,7 +7,8 @@ class Settings(BaseSettings):
     SERVICE_NAME: str 
 
     MONGO_URI: str
-    MONGO_DB_NAME: str
+    MONGO_interview_DB_NAME: str
+    MONGO_hr_DB_NAME: str
     MONGO_INITDB_ROOT_USERNAME: str
     MONGO_INITDB_ROOT_PASSWORD: str
 

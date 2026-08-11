@@ -15,17 +15,43 @@ async def get_mongo_client():
 
 async def get_interview_session_repo():
     client = await get_mongo_client()
-    db = client[settings.MONGO_DB_NAME]
+    db = client[settings.MONGO_interview_DB_NAME]
     from Infra.mongo.interview_session_repository import InterviewSessionRepository
     return InterviewSessionRepository(db)
 
 
 async def get_interview_media_repo():
     client = await get_mongo_client()
-    db = client[settings.MONGO_DB_NAME]
+    db = client[settings.MONGO_interview_DB_NAME]
     bucket = AsyncIOMotorGridFSBucket(db)
     from Infra.mongo.interview_media_repository import InterviewMediaRepository
     return InterviewMediaRepository(
     bucket=bucket,
     db=db,
 )
+
+
+
+async def get_hr_interview_session_repo():
+    client = await get_mongo_client()
+    db = client[settings.MONGO_hr_DB_NAME]
+    from Infra.mongo.hr_interview_repository import HRInterviewSessionRepository
+    return HRInterviewSessionRepository(db)
+
+async def get_interview_client_repo():
+    client = await get_mongo_client()
+    db = client[settings.MONGO_hr_DB_NAME]
+    from Infra.mongo.hr_interview_client_repository import HRClientSessionRepository
+    return HRClientSessionRepository(db)
+
+
+async def get_hr_media_repo():
+    client = await get_mongo_client()
+    db = client[settings.MONGO_hr_DB_NAME]
+    bucket = AsyncIOMotorGridFSBucket(db)
+    from Infra.mongo.interview_media_repository import InterviewMediaRepository
+    return InterviewMediaRepository(
+    bucket=bucket,
+    db=db,
+)
+

@@ -13,5 +13,9 @@ class CompressVideoUseCase:
         if context.media_metadata is None:
             raise ValueError("Media metadata is missing.")
         
-        context.compressed_video = self._compressor.compress(source=context.original_video , destination=context.workspace)
-        return context
+        destination = context.workspace / "compressed.webm"
+
+        context.compressed_video = await self._compressor.compress(
+            source=context.original_video,
+            destination=destination,
+        )

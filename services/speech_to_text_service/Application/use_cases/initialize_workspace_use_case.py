@@ -23,12 +23,8 @@ class InitializeWorkspaceUseCase:
             context.workspace / "original.webm"
         )
 
-        context.compressed_video = (
-            context.workspace / "compressed.webm"
-        )
-
         context.extracted_audio = (
-            context.workspace / "audio.webm"
+            context.workspace / "audio.opus"
         )
 
         context.normalized_audio = (
