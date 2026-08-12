@@ -16,6 +16,7 @@ from backend.core.providers.domain_providers.hr_dashboard_service_provider impor
 
 router = APIRouter()
 
+
 @router.post("/api/hr/interview/create", tags=["HR - Interview"])
 async def create_interview_metadata(
     request: InterviewMetadataRequest,
@@ -54,6 +55,7 @@ async def send_and_store_invitations(
         email_description=request.email_description,
         interview_link=request.interview_link
     )
+
 
 from fastapi import Query
 
