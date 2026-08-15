@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     MONGO_URI: str
     MONGO_interview_DB_NAME: str
     MONGO_hr_DB_NAME: str
+    MONGO_OUTBOX_DB_NAME : str 
     MONGO_INITDB_ROOT_USERNAME: str
     MONGO_INITDB_ROOT_PASSWORD: str
 

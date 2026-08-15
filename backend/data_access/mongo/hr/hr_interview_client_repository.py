@@ -54,7 +54,7 @@ class HRClientSessionRepository(TraceableService):
         )
 
 
-    async def save_answer(self , interview_token: str , user_email: str , answer: HRQuestionAnswerDTO)-> None: 
+    async def save_answer(self , interview_token: str , user_email: str , answer: HRQuestionAnswerDTO , session = None )-> None: 
 
         result = await self.collection.update_one(
             {
@@ -67,6 +67,7 @@ class HRClientSessionRepository(TraceableService):
                     "answers.$": answer.to_document(),
                 }
             },
+            session=session
         )
 
         if result.matched_count == 0:
@@ -81,6 +82,7 @@ class HRClientSessionRepository(TraceableService):
                         "answers": answer.to_document(),
                     }
                 },
+                session=session
             )
 
     async def save_similarity_score(

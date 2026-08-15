@@ -1,8 +1,7 @@
-from datetime import datetime, timezone , timedelta
+from datetime import datetime, timezone 
 
 from backend.core.base_service import TraceableService
 from backend.core.contracts.events.event_envelope import EventEnvelope
-from backend.core.contracts.publishers.whisper_event_publisher import WhisperEventPublisher
 from backend.data_access.mongo.hr.hr_interview_client_repository import HRClientSessionRepository
 from backend.data_access.mongo.hr.hr_interview_repository import  HRInterviewSessionRepository
 from backend.data_access.mongo.hr.hr_invitation_repository import HRInvitationRepository
@@ -17,8 +16,9 @@ from backend.data_access.mongo.interview.interview_media_repository import Inter
 from backend.dtos.hr_dtos.hr_question_answer_dto import HRQuestionAnswerDTO
 from backend.dtos.hr_dtos.hr_question_session_dto import HRQuestionSessionDTO
 from backend.dtos.hr_dtos.processed_answer_dto import ProcessedAnswerDTO
-from backend.enums.workflow.media_enum import MediaEnum
-from backend.utils.generate_ulid_utils import generate_ulid
+from backend.data_access.mongo.event_outbox.event_outbox_repository import EventOutboxRepository
+from backend.data_access.mongo.transactions.mongo_transaction_manager import MongoTransactionManager
+from backend.utils.generate_idempotency_key import generate_idempotency_key
 
 
 class HRClientSessionService(TraceableService):
@@ -30,7 +30,8 @@ class HRClientSessionService(TraceableService):
         media_service : MediaValidationService, 
         text_service : TextValidationService,
         repo_invitation: HRInvitationRepository,
-        whisper_event_publisher : WhisperEventPublisher 
+        event_outbox_repo : EventOutboxRepository ,
+        mongo_transaction_manager = MongoTransactionManager 
         
 
     ):
@@ -40,7 +41,8 @@ class HRClientSessionService(TraceableService):
         self.repo_hr_client_session = repo_hr_client_session
         self.media_service = media_service
         self.text_service = text_service
-        self.whisper_event_publisher = whisper_event_publisher
+        self.event_outbox_repo = event_outbox_repo
+        self.mongo_transaction_manager = mongo_transaction_manager
      
 
     async def create_session(
@@ -188,15 +190,26 @@ class HRClientSessionService(TraceableService):
         self,
         session: ClientSessionDTO,
         answer: HRQuestionAnswerDTO,
+        mongo_session = None 
     ):
 
         if answer.media_type == "video":
-
+            answer_identity = {
+                    "interview_token": session.interview_token,
+                    "question_id": answer.question_id,
+                    "hr_id": session.hr_id,
+                    "user_email": session.user_email,
+                    "media_type": answer.media_type,
+                }
+            idempotency_key = generate_idempotency_key(
+                    answer_identity
+                )
+                     
             event = EventEnvelope(
                 event_name="interview.answer.submitted",
                 version=1,
                 occurred_at=datetime.now(timezone.utc),
-                idempotency_key=generate_ulid(),
+                idempotency_key=idempotency_key,
                 payload={
                     "interview_token": session.interview_token,
                     "question_id": answer.question_id,
@@ -207,7 +220,7 @@ class HRClientSessionService(TraceableService):
                 },
                 )
          
-            await self.whisper_event_publisher.publish(event)
+            await self.event_outbox_repo.create(event = event , session=mongo_session)
             return
 
     
@@ -222,8 +235,8 @@ class HRClientSessionService(TraceableService):
             answer_text=processed.answer_text
         )
 
-    async def _save_answer(self , interview_token: str , user_email: str , answer: HRQuestionAnswerDTO): 
-        await self.repo_hr_client_session.save_answer(interview_token=interview_token, user_email=user_email , answer=answer)
+    async def _save_answer(self , interview_token: str , user_email: str , answer: HRQuestionAnswerDTO , session = None ): 
+        await self.repo_hr_client_session.save_answer(interview_token=interview_token, user_email=user_email , answer=answer ,  session=session)
 
   
     async def upload_answer(self , interview_token : str , question_id : str , user_email: str , file: UploadFile | None = None,answer_text: str | None = None)-> HRQuestionAnswerDTO :
@@ -241,11 +254,13 @@ class HRClientSessionService(TraceableService):
         ## Build answer Dto
         answer = await self._build_answer(question=question , processed=processed_answer)
 
-        ## save answer 
-        await self._save_answer(interview_token=interview_token , user_email=user_email , answer=answer)
+        async with self.mongo_transaction_manager.transaction() as mongo_session:
 
-        ## continue workflow 
-        await self._handle_answer(session=client_session , answer=answer)
+        ## save answer 
+            await self._save_answer(interview_token=interview_token , user_email=user_email , answer=answer , session=mongo_session)
+
+            ## continue workflow 
+            await self._handle_answer(session=client_session , answer=answer , mongo_session=mongo_session)
 
         return answer 
 

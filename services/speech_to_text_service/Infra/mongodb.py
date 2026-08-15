@@ -45,6 +45,12 @@ async def get_interview_client_repo():
     return HRClientSessionRepository(db)
 
 
+async def get_processed_repo():
+    client = await get_mongo_client()
+    db = client[settings.MONGO_OUTBOX_DB_NAME]
+    from Infra.mongo.processed_event_repository import ProcessedEventRepository
+    return ProcessedEventRepository(db)
+
 async def get_hr_media_repo():
     client = await get_mongo_client()
     db = client[settings.MONGO_hr_DB_NAME]

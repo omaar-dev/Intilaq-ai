@@ -1,6 +1,6 @@
 # from Application.handlers import 
 from Infra.stream_client import RedisStreamClient
-from Infra.mongodb import get_hr_interview_session_repo, get_hr_media_repo, get_interview_client_repo, get_interview_media_repo , get_interview_session_repo
+from Infra.mongodb import get_hr_interview_session_repo, get_hr_media_repo, get_interview_client_repo, get_interview_media_repo , get_interview_session_repo, get_processed_repo
 from redis.asyncio import Redis
 from Core.config import settings 
 from Core.logging_config import configure_logging
@@ -13,7 +13,6 @@ from Infra.media.ffmpeg_runner import FFmpegRunner
 from Infra.media.ffmpeg_video_compressor import FfmpegVideoCompressor
 from Infra.media.ffprobe_media_inspector import FFprobeMediaInspector
 from Infra.media.temp_file_manager import TempFileManager
-# from Infra.media.workspace_cleaner import WorkspaceCleaner
 from Infra.whisper.whisper_model_provider import WhisperModelProvider
 from Infra.whisper.whisper_transcriber import WhisperTranscriber
 from Application.use_cases.cleanup_workspace_use_case import CleanupWorkspaceUseCase
@@ -27,7 +26,6 @@ from Application.use_cases.save_interview_transcript_use_case import SaveIntervi
 from Application.use_cases.transcribe_audio_use_case import TranscribeAudioUseCase
 from Application.use_cases.validate_media_use_case import ValidateMediaUseCase
 from Application.use_cases.validate_transcript_use_case import ValidateTranscriptUseCase
-
 from Application.workflows.transcription_workflow import TranscriptionWorkflow
 from Application.handlers.speech_handler import SpeechHandler
 from Application.use_cases.initialize_workspace_use_case import InitializeWorkspaceUseCase
@@ -41,8 +39,10 @@ async def bootstrap():
     configure_logging("speech_to_text_service")
 
     # ---- Infra ----
+    processed_repo = await get_processed_repo()
 
     interview_media_repo = await get_interview_media_repo()
+
     interview_session_repo = await get_interview_session_repo()
 
     hr_interview_session_repo = await  get_hr_interview_session_repo()
@@ -58,7 +58,6 @@ async def bootstrap():
     normalizer=FFmpegAudioNormalizer(runner)
     media_inspect=FFprobeMediaInspector(runner)
     temp_file_manager=TempFileManager()
-    # cleaner=WorkspaceCleaner()
 
     provider = WhisperModelProvider()
 
@@ -156,6 +155,8 @@ async def bootstrap():
     handler = SpeechHandler(
         routes=routes,
         retry_policy=retry_policy,
+        processed_repo=processed_repo,
+        consumer_name=settings.SERVICE_NAME,
     )
 
     return {

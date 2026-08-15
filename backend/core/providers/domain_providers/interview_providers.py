@@ -47,13 +47,15 @@ def get_interview_answer_service(
     repo_interview_session_factory = Depends(Provide[ApplicationContainer.repos.interview_session_repository_factory.provider]),
     repo_session_factory = Depends(Provide[ApplicationContainer.repos.session_redis_repository_factory.provider]),
     repo_media_factory = Depends(Provide[ApplicationContainer.repos.interview_media_repository_factory.provider]),
-    whisper_event_publisher = Depends(Provide[ApplicationContainer.messaging.whisper_event_publisher]),
+    event_outbox_repo_factory =Depends( Provide[ApplicationContainer.repos.event_outbox_repository_factory.provider]),
+    mongo_transaction_manager = Depends(Provide[ApplicationContainer.infra.mongo_transaction_manager]),
     media_service = Depends(Provide[ApplicationContainer.service.media_service])
 )-> SubmitInterviewAnswerService:
     repo_session_interview = repo_interview_session_factory()
     repo_media = repo_media_factory()
     repo_session = repo_session_factory()
-    return SubmitInterviewAnswerService(validator =validator ,repo_session_interview = repo_session_interview, repo_session=repo_session , whisper_event_publisher = whisper_event_publisher , media_service=media_service , repo_media = repo_media)
+    event_outbox_repo = event_outbox_repo_factory()
+    return SubmitInterviewAnswerService(validator =validator ,repo_session_interview=repo_session_interview, repo_session=repo_session , event_outbox_repo=event_outbox_repo , media_service=media_service , repo_media=repo_media , mongo_transaction_manager=mongo_transaction_manager)
 
 @inject
 def get_interview_feedback_service(

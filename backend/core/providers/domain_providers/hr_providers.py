@@ -64,8 +64,8 @@ def get_hr_invitation_service(
     db: AsyncSession = Depends(provide_request_postgres_session),
     hr_invitation_repo_factory = Depends(Provide[ApplicationContainer.repos.hr_invitation_repository_factory.provider]),
     hr_repo_factory  = Depends(Provide[ApplicationContainer.repos.hr_user_repository_factory.provider]),
-    event_outbox_repo_factory = Provide[ApplicationContainer.repos.event_outbox_repository_factory.provider],
-    mongo_transaction_manager = Provide[ApplicationContainer.infra.mongo_transaction_manager]
+    event_outbox_repo_factory = Depends(Provide[ApplicationContainer.repos.event_outbox_repository_factory.provider]),
+    mongo_transaction_manager = Depends(Provide[ApplicationContainer.infra.mongo_transaction_manager])
 )-> HRInvitationService:
     hr_repo = hr_repo_factory(db)
     hr_invitation_repo = hr_invitation_repo_factory()
@@ -80,16 +80,17 @@ def get_hr_answer_service(
     repo_hr_client_session_factory = Depends(Provide[ApplicationContainer.repos.hr_interview_client_repository_factory.provider]),
     repo_media_factory = Depends(Provide[ApplicationContainer.repos.hr_interview_media_repository_factory.provider]),
     repo_invitation_factory = Depends(Provide[ApplicationContainer.repos.hr_invitation_repository_factory.provider]),
-    whisper_event_publisher = Depends(Provide[ApplicationContainer.messaging.whisper_event_publisher]),
     media_service = Depends(Provide[ApplicationContainer.service.media_service]),
     text_service = Depends(Provide[ApplicationContainer.service.text_service]),
-
+    event_outbox_repo_factory = Depends(Provide[ApplicationContainer.repos.event_outbox_repository_factory.provider]),
+    mongo_transaction_manager = Depends(Provide[ApplicationContainer.infra.mongo_transaction_manager])
 )-> HRClientSessionService:
     repo_hr_session = repo_hr_session_factory()
     repo_hr_client_session = repo_hr_client_session_factory()
     repo_media = repo_media_factory()
     repo_invitation = repo_invitation_factory()
-    return HRClientSessionService(repo_hr_session =repo_hr_session ,repo_hr_client_session = repo_hr_client_session, text_service=text_service , whisper_event_publisher = whisper_event_publisher , media_service=media_service , repo_media = repo_media , repo_invitation = repo_invitation)
+    event_outbox_repo = event_outbox_repo_factory()
+    return HRClientSessionService(repo_hr_session =repo_hr_session ,repo_hr_client_session = repo_hr_client_session, text_service=text_service , event_outbox_repo = event_outbox_repo , media_service=media_service , repo_media = repo_media , repo_invitation = repo_invitation , mongo_transaction_manager = mongo_transaction_manager)
 
 
 @inject

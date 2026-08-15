@@ -37,6 +37,8 @@ class OutboxScheduler(TraceableService):
             "document.": document_event_publisher,
             "notification.email.": email_event_publisher,
             "whisper.": whisper_event_publisher,
+            "interview.answer.": whisper_event_publisher,
+
         }
 
         self._running = False

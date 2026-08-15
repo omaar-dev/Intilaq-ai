@@ -64,7 +64,7 @@ class InterviewSessionRepository(TraceableService):
         return QuestionSessionDTO.from_document(document["questions"][0])
 
     
-    async def save_question(self , session_id : str , question : QuestionSessionDTO): 
+    async def save_question(self , session_id : str , question : QuestionSessionDTO , session : None ): 
          
          result =await self.collection.update_one(
              {
@@ -75,7 +75,8 @@ class InterviewSessionRepository(TraceableService):
                   "$set": {
                        "questions.$": question.to_document()
                   }
-             }
+             },session = session
+             
         )
          
          if result.matched_count == 0 : 
