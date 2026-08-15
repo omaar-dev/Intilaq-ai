@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime , timezone
 from typing import Optional, Dict, Any
 from motor.motor_asyncio import AsyncIOMotorCollection
 
@@ -12,6 +12,7 @@ class CVSnapshotRepository :
             user_id: int,
             data:Dict[str , Any],
             version: int=1,
+            session= None ,
         
     )-> str:
         doc={
@@ -20,14 +21,14 @@ class CVSnapshotRepository :
             "user_id": user_id,
             "version":version,
             "data":data,
-            "created_at":datetime.utcnow()
+            "created_at":datetime.now(timezone.utc)
         }
-        await self.collection.insert_one(doc)
+        await self.collection.insert_one(doc , session=session)
         return snapshot_id
     
 
-    async def get_snapshot( self , snapshot_id: str)-> Optional[Dict[str, Any]]:
-        return await self.collection.find_one({"_id" :snapshot_id})
+    async def get_snapshot( self , snapshot_id: str , session = None )-> Optional[Dict[str, Any]]:
+        return await self.collection.find_one({"_id" :snapshot_id} , session = session )
 
 
    

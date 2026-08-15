@@ -29,7 +29,7 @@ class  UserCVStateRepository:
 
 
     ## Set Current Snapshot
-    async def set_current_snapshot(self , user_id , snapshot_id)->None:
+    async def set_current_snapshot(self , user_id , snapshot_id , session = None )->None:
         await  self.collection.update_one(
              {"user_id" : user_id},
              {
@@ -43,7 +43,9 @@ class  UserCVStateRepository:
                     }
                 },
           
-            upsert =True
+            upsert =True,
+            session=session
+
         )
 
     ## Get Current Snapshot ID 

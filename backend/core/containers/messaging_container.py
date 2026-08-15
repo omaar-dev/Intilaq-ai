@@ -19,3 +19,5 @@ class MessagingContainer(containers.DeclarativeContainer):
         RedisWhisperEventPublisher , 
         redis = infra.redis_client 
     )
+
+

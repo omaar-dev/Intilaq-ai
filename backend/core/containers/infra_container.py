@@ -5,6 +5,7 @@ from sqlalchemy.orm import sessionmaker
 from motor.motor_asyncio import AsyncIOMotorClient, AsyncIOMotorGridFSBucket
 import redis.asyncio as redis
 from backend.core.config import Settings
+from backend.data_access.mongo.transactions.mongo_transaction_manager import MongoTransactionManager
 
 settings = Settings()
 
@@ -31,12 +32,22 @@ class InfraContainer(containers.DeclarativeContainer):
         class_=AsyncSession,
         expire_on_commit=False,
     )
-
+    ## mongo 
     mongo_client = providers.Singleton(
         AsyncIOMotorClient,
         settings.MONGO_URI,
     )
 
+    mongo_outbox_db = providers.Singleton(
+        lambda client: client["outbox_db"],
+        client=mongo_client,
+    )
+
+
+    mongo_transaction_manager = providers.Factory(
+    MongoTransactionManager,
+    client=mongo_client,
+    )
 
     mongo_hr_db = providers.Singleton(
         lambda client: client["hr_db"],
@@ -52,28 +63,31 @@ class InfraContainer(containers.DeclarativeContainer):
         lambda client: client["resumes_db"],
         client=mongo_client,
     )
- 
-    # hr_video_bucket = providers.Singleton(
-    #     AsyncIOMotorGridFSBucket,
-    #     db=mongo_hr_db,
-    # )
+    
+
+    redis_client = providers.Singleton(
+        redis.from_url,
+        settings.REDIS_URL,
+        decode_responses=True,
+    )
+
+
+ ## Buckets 
     hr_bucket = providers.Singleton(
     lambda database: AsyncIOMotorGridFSBucket(database),
     database=mongo_hr_db,
      )
+    
     interview_bucket = providers.Singleton(
     lambda database: AsyncIOMotorGridFSBucket(database),
     database=mongo_interview_db,
      )
 
-
-
-
-
     resumes_bucket = providers.Singleton(
         lambda database: AsyncIOMotorGridFSBucket(database),
         database=mongo_resumes_db,
     )
+
     async def init_gridfs(database):
         return AsyncIOMotorGridFSBucket(database)
 
@@ -82,8 +96,4 @@ class InfraContainer(containers.DeclarativeContainer):
         database=mongo_resumes_db,
     )
 
-    redis_client = providers.Singleton(
-        redis.from_url,
-        settings.REDIS_URL,
-        decode_responses=True,
-    )
+  

@@ -5,7 +5,7 @@ from infra.rendering.jinja_html_renderer import JinjaHtmlRenderer
 from infra.rendering.docx_renderer import DocxRenderer
 from infra.stream_client import RedisStreamClient
 from infra.rendering.pdf_generator import PdfGenerator
-from infra.mongodb import get_mongo_client, get_snapshot_repo, get_document_repo
+from infra.mongodb import  get_processed_repo, get_snapshot_repo, get_document_repo
 from redis.asyncio import Redis
 from Core.config import settings , TEMPLATES_DIR
 from Core.logging_config import configure_logging
@@ -20,6 +20,7 @@ async def bootstrap():
 
     snapshot_repo = await get_snapshot_repo()
     document_repo = await get_document_repo()
+    processed_repo = await get_processed_repo()
 
     html_renderer = JinjaHtmlRenderer(template_dir=str(TEMPLATES_DIR))
     pdf_renderer = PdfGenerator()
@@ -59,7 +60,12 @@ async def bootstrap():
 
         # ---- Handler ----
 
-    handler = DocumentHandler(routes=routes , retry_policy=retry_policy)
+    handler = DocumentHandler(
+                routes=routes,
+                retry_policy=retry_policy,
+                processed_repo=processed_repo,
+                consumer_name=settings.SERVICE_NAME,
+            )
 
     return {
         "document_handler": handler,

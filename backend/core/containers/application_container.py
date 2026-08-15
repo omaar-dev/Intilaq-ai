@@ -4,6 +4,7 @@ from backend.core.containers.messaging_container import MessagingContainer
 from .ai_container import AIContainer
 from .infra_container import InfraContainer
 from .repositories_container import RepositoriesContainer 
+from .background_container import BackgroundContainer
 
 
 class ApplicationContainer(containers.DeclarativeContainer):
@@ -13,4 +14,5 @@ class ApplicationContainer(containers.DeclarativeContainer):
     ai = providers.Container(AIContainer , config=config)
     service = providers.Container(ServicesContainer , infra = infra , repos = repos )
     messaging = providers.Container(MessagingContainer,infra=infra)
+    background = providers.Container(BackgroundContainer ,repos = repos , messaging = messaging )
     

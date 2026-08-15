@@ -27,6 +27,7 @@ def make_container() -> ApplicationContainer:
     container.ai.wire()
     container.repos.wire()
     container.service.wire()
-    container.messaging.wire()
-
+    container.messaging.wire()  
+    container.background.wire()
+    
     return container

@@ -25,6 +25,7 @@ from backend.data_access.mongo.home.cv_snapshot_repository import CVSnapshotRepo
 from backend.data_access.mongo.home.user_cv_state_repository import UserCVStateRepository
 from backend.data_access.mongo.interview.interview_session_repository import InterviewSessionRepository
 from backend.data_access.mongo.interview.interview_media_repository import InterviewMediaRepository
+from backend.data_access.mongo.event_outbox.event_outbox_repository import EventOutboxRepository
 class RepositoriesContainer (containers.DeclarativeContainer):
     infra = providers.DependenciesContainer()
     header_repository_factory = providers.Factory(CVHeaderRepository)
@@ -60,7 +61,7 @@ class RepositoriesContainer (containers.DeclarativeContainer):
     interview_user_dashboard_factory = providers.Factory(InterviewUserDashboard ,db = infra.mongo_interview_db) 
     
 
-
+    event_outbox_repository_factory = providers.Factory(EventOutboxRepository , db = infra.mongo_outbox_db)
 
 
 

@@ -16,6 +16,7 @@ from backend.database.models.base import Base
 import sqlalchemy as sa
 from backend.core.providers.domain_providers import snapshot_builder_provider
 from backend.core.bootstrap.mongo_indexes import initialize
+import asyncio
 
 
 async def create_tables(container):
@@ -29,15 +30,30 @@ async def create_tables(container):
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     container = app.state.container
+
     await container.init_resources()
     await initialize(container)
+
     app.state.session_factory = container.infra.async_session_factory()
-    # await create_tables(container)
+
+    scheduler = container.background.outbox_scheduler()
+
+    scheduler_task = asyncio.create_task(
+        scheduler.run()
+    )
+
     try:
         yield
-    finally:
 
-         await container.shutdown_resources()
+    finally:
+        scheduler_task.cancel()
+
+        try:
+            await scheduler_task
+        except asyncio.CancelledError:
+            pass
+
+        await container.shutdown_resources()
    
 
 

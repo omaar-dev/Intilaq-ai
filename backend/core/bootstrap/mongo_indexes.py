@@ -18,3 +18,5 @@ async def _initialize_repositories(
     await container.repos.interview_user_dashboard_factory().create_indexes()
 
     await container.repos.hr_interview_session_repository_factory().create_indexes()
+
+    await container.repos.event_outbox_repository_factory().create_indexes()

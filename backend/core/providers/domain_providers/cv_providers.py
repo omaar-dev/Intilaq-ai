@@ -121,14 +121,16 @@ def get_resume_export_service(
     resume_repo_factory = Provide[ApplicationContainer.repos.resume_repository_factory.provider],
     snapshot_repo_factory = Provide[ApplicationContainer.repos.snapshot_repository_factory.provider],
     cv_state_repo_factory = Provide[ApplicationContainer.repos.user_cv_state_repository_factory.provider],
+    event_outbox_repo_factory = Provide[ApplicationContainer.repos.event_outbox_repository_factory.provider],
     snapshot_builder = Provide[ApplicationContainer.service.cv_snapshot_builder_service],
-    document_event_publisher = Provide[ApplicationContainer.messaging.document_event_publisher]
+    mongo_transaction_manager = Provide[ApplicationContainer.infra.mongo_transaction_manager]
 ):
      user_cv_state_repo= cv_state_repo_factory()
      header_repo = header_repo_factory(db)
      resume_repo = resume_repo_factory(db)
+     event_outbox_repo = event_outbox_repo_factory()
      snapshot_repo = snapshot_repo_factory()
-     return CVResumeExportService (header_repo=header_repo , resume_repo=resume_repo , snapshot_builder=snapshot_builder , snapshot_repo=snapshot_repo , document_event_publisher=document_event_publisher ,user_cv_state_repo = user_cv_state_repo)
+     return CVResumeExportService (mongo_transaction_manager = mongo_transaction_manager , header_repo=header_repo , resume_repo=resume_repo , snapshot_builder=snapshot_builder , snapshot_repo=snapshot_repo ,user_cv_state_repo = user_cv_state_repo , event_outbox_repo = event_outbox_repo)
 
 @inject 
 async def get_cv_download_service(

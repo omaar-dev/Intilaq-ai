@@ -12,6 +12,7 @@ class ProcessedEvent(Base):
         {"schema": "outbox"},
     )
 
+    
     idempotency_key = Column(String, nullable=False)
     consumer_name = Column(String, nullable=False)
 

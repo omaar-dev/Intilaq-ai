@@ -2,6 +2,7 @@ services:
   mongodb:
     image: mongo
     container_name: mongodb-container
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all" ,"--keyFile", "/etc/mongodb-keyfile"]
     networks:
       - my_network
     ports:
@@ -10,6 +11,8 @@ services:
       - .env
     volumes:
       - mongodb_data:/data/db
+      - ./mongodb/keyfile:/etc/mongodb-keyfile:ro
+
 
   redis:
     image: redis
@@ -121,6 +124,9 @@ services:
     env_file:
       - ./services/document_service/.env
     command: ["python","main.py"]
+
+
+    
   #   # ------------------ Observability services ------------------
   # prometheus:
   #     image: prom/prometheus:latest
