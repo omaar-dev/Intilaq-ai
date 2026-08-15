@@ -24,6 +24,13 @@ class Settings(BaseSettings):
     REDIS_STREAM_NOTIFICATION: str
     REDIS_CONSUMER_GROUP_NOTIFICATION: str
 
+
+    # - - - Mongo ---- 
+    MONGO_URI: str
+    MONGO_OUTBOX_DB_NAME : str 
+    MONGO_INITDB_ROOT_USERNAME: str
+    MONGO_INITDB_ROOT_PASSWORD: str
+    
     # ---- SMTP ----
     SMTP_SERVER: str
     SMTP_PORT: int

@@ -1,16 +1,68 @@
-class NotificationHandler:
+from Core.base_service import TraceableService
+from Core.logger import logger
 
-    def __init__(self, routes: dict):
+
+class NotificationHandler(TraceableService):
+
+    def __init__(
+        self,
+        routes: dict,
+        retry_policy,
+        processed_repo,
+        consumer_name: str,
+    ):
         self.routes = routes
+        self.retry_policy = retry_policy
+        self.processed_repo = processed_repo
+        self.consumer_name = consumer_name
 
     async def handle(self, envelope):
 
         route = self.routes.get(envelope.event_name)
+
         if not route:
+            logger.warning(
+                "event.routing.not_found",
+                extra={
+                    "event_name": envelope.event_name,
+                    "consumer": self.consumer_name,
+                    "available_routes": list(self.routes.keys()),
+                },
+            )
+
             return
 
         mapper, use_case = route
 
+
         domain_event = mapper(envelope)
 
-        await use_case.execute(domain_event)
+        already_processed = await self.processed_repo.is_processed(
+            idempotency_key=domain_event.idempotency_key,
+            consumer_name=self.consumer_name,
+        )
+
+        if already_processed:
+
+            logger.info(
+                "event.already_processed",
+                extra={
+                    "event_name": domain_event.event_name,
+                    "idempotency_key": domain_event.idempotency_key,
+                    "consumer": self.consumer_name,
+                },
+            )
+
+            return
+
+  
+        await self.retry_policy.run(
+            key=domain_event.idempotency_key,
+            action=lambda: use_case.execute(domain_event),
+        )
+
+ 
+        await self.processed_repo.mark_processed(
+            idempotency_key=domain_event.idempotency_key,
+            consumer_name=self.consumer_name,
+        )

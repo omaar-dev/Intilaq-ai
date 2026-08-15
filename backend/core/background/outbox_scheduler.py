@@ -35,7 +35,7 @@ class OutboxScheduler(TraceableService):
 
         self.publishers: Dict[str, object] = {
             "document.": document_event_publisher,
-            "email.": email_event_publisher,
+            "notification.email.": email_event_publisher,
             "whisper.": whisper_event_publisher,
         }
 

@@ -1,7 +1,7 @@
 
 from Application.use_cases.process_invitation import ProcessInvitationUseCase
 from Application.Handlers.notification_handler import NotificationHandler
-
+from Core.config import settings 
 from infra.Email.smtp_sender import EmailSenderService
 from infra.stream_client import RedisStreamClient
 from infra.redis_client import get_redis
@@ -10,6 +10,7 @@ from Core.logging_config import configure_logging
 from Application.use_cases.send_auth_code import SendAuthCodeEmailUseCase
 from Application.Mappers.send_code_event_mapper import map_envelope_to_send_code_event
 from Application.Mappers.invitation_event_mapper import map_envelope_to_invitation_event
+from infra.mongodb import get_processed_repo
 
 
 async def bootstrap():
@@ -17,9 +18,10 @@ async def bootstrap():
     configure_logging("notification_service")
 
     # 2️⃣ infra init
+    processed_repo = await get_processed_repo()
+
     redis = await get_redis()
     stream = RedisStreamClient(redis)
-
     await stream.ensure_group()
 
     # 3️⃣ business wiring
@@ -41,7 +43,7 @@ async def bootstrap():
 
     )
 
-    notification_handler = NotificationHandler(
+    
         
     routes={
         "notification.email.verification_code": (
@@ -66,7 +68,11 @@ async def bootstrap():
             process_invitation_use_case,
         ),
     }
-)
+    notification_handler = NotificationHandler(
+        routes=routes,
+        retry_policy=retry_policy,
+        processed_repo=processed_repo,
+        consumer_name=settings.SERVICE_NAME)
 
 
     return {

@@ -62,13 +62,15 @@ def get_hr_interview_service(
 @inject
 def get_hr_invitation_service(
     db: AsyncSession = Depends(provide_request_postgres_session),
-    repo = Depends(Provide[ApplicationContainer.repos.hr_invitation_repository_factory.provider]),
-    hr_repo = Depends(Provide[ApplicationContainer.repos.hr_user_repository_factory.provider]),
-    email_event_publisher =Depends( Provide[ApplicationContainer.messaging.email_event_publisher])
+    hr_invitation_repo_factory = Depends(Provide[ApplicationContainer.repos.hr_invitation_repository_factory.provider]),
+    hr_repo_factory  = Depends(Provide[ApplicationContainer.repos.hr_user_repository_factory.provider]),
+    event_outbox_repo_factory = Provide[ApplicationContainer.repos.event_outbox_repository_factory.provider],
+    mongo_transaction_manager = Provide[ApplicationContainer.infra.mongo_transaction_manager]
 )-> HRInvitationService:
-    hr_repo = hr_repo(db)
-    repo = repo()
-    return HRInvitationService(repo = repo , hr_repo=hr_repo , email_event_publisher=email_event_publisher)
+    hr_repo = hr_repo_factory(db)
+    hr_invitation_repo = hr_invitation_repo_factory()
+    event_outbox_repo = event_outbox_repo_factory()
+    return HRInvitationService(hr_invitation_repo = hr_invitation_repo , hr_repo=hr_repo , event_outbox_repo=event_outbox_repo , mongo_transaction_manager = mongo_transaction_manager)
 
         
 
