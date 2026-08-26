@@ -1,6 +1,9 @@
 from fastapi import FastAPI
 from contextlib import asynccontextmanager
 from backend.core.bootstrap.di_setup import make_container
+from backend.core.config import settings
+from backend.core.logging.logging_config import configure_logging
+from backend.core.observability.tracing import configure_tracing
 from backend.core.providers.domain_providers import auth_providers, cv_providers, home_providers, hr_dashboard_service_provider, hr_providers, interview_providers, refresh_token_provider, token_provider, user_provider
 from backend.core.providers.data_access_providers import cv_providers as data_cv_providers
 from backend.core.providers.data_access_providers import home_providers as data_home_providers
@@ -10,7 +13,7 @@ from backend.core.providers.data_access_providers import session_providers
 from backend.utils.exception_handlers import register_exception_handlers
 from backend.core.middlewares.db_transaction import DBTransactionMiddleware
 from backend.core.middlewares.auth_logging import AuthenticationMiddleware
-from backend.core.middlewares.performance_logging import PerformanceLoggingMiddleware
+from backend.core.middlewares.request_logging import RequestLoggingMiddleware
 from backend.database.models import cv_models, hr_models  # noqa: F401
 from backend.database.models.base import Base
 import sqlalchemy as sa
@@ -58,6 +61,9 @@ async def lifespan(app: FastAPI):
 
 
 def create_app() -> FastAPI:
+    configure_logging(
+        service_name=settings.SERVICE_NAME
+    )
     container = make_container()
     container.wire(modules = [auth_providers ,
                               cv_providers , 
@@ -83,6 +89,7 @@ def create_app() -> FastAPI:
 
     app = FastAPI(lifespan=lifespan)
     app.state.container = container
+   
 
 
     from backend.api.cv_api import all_routers as cv_routers
@@ -92,9 +99,8 @@ def create_app() -> FastAPI:
     from backend.api.interview_api import all_routers as interview_routers
     from backend.api.hr_interview_api import all_routers as hr_routers
 
-
+    app.add_middleware(RequestLoggingMiddleware)
     app.add_middleware(AuthenticationMiddleware)
-    app.add_middleware(PerformanceLoggingMiddleware)
     app.add_middleware(DBTransactionMiddleware)
 
     for router_group in [
@@ -109,5 +115,5 @@ def create_app() -> FastAPI:
             app.include_router(router)
 
     register_exception_handlers(app)
-        
+    configure_tracing(app)
     return app

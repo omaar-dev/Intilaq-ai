@@ -40,10 +40,14 @@ class Settings(BaseSettings):
     REDIS_2FA_EXPIRE_SECONDS: int = 300
     GENAI_API_KEY: str
     enable_remote_debug: bool = False
+
+    
     # mentoring settings
-    enable_tracing: bool = False
-    jaeger_endpoint: str = "http://localhost:4317"
-    service_name: str = "my-service"
+    SERVICE_NAME : str 
+    OTEL_EXPORTER_OTLP_ENDPOINT : str 
+    SERVICE_VERSION : str 
+    ENVIRONMENT : str 
+
 
       # -- REDIS STREAMS (from your .env)
     REDIS_STREAM_AI: str = "intilaq:event:whisper"
@@ -53,11 +57,6 @@ class Settings(BaseSettings):
     REDIS_CONSUMER_GROUP_AI : str
     REDIS_CONSUMER_GROUP_DOCUMENT:str
 
-    # # -- CONSUMER GROUP NAMES
-    # redis_consumer_group_video: str = "intilaq:cp:video"
-    # redis_consumer_group_text: str = "intilaq:cp:text"
-    # # redis_consumer_group_email: str = "intilaq:cp:email"
-    # redis_consumer_group_docs: str = "intilaq:cp:docs"
 
     # -- IDEMPOTENCY & CLAIMS SETTINGS
     idempotency_use_redis: bool = True
@@ -67,6 +66,9 @@ class Settings(BaseSettings):
     # -- TASK RETENTION SETTINGS
     task_max_attempts: int = 5
     task_retention_days: int = 90
+
+
+    
     class Config:
         env_file = ".env"
 

@@ -13,6 +13,19 @@ services:
       - mongodb_data:/data/db
       - ./mongodb/keyfile:/etc/mongodb-keyfile:ro
 
+  mongodb-init:
+    image: mongo
+    container_name: mongodb-init-container
+    depends_on:
+      - mongodb
+    networks:
+      - my_network
+    env_file:
+      - .env
+    volumes:
+      - ./mongodb/init-replica-set.sh:/init-replica-set.sh:ro
+    entrypoint: ["/bin/bash", "/init-replica-set.sh"]
+    restart: "no"
 
   redis:
     image: redis
@@ -77,7 +90,7 @@ services:
     restart: always
     volumes:
       - .:/app
-    command: ["uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    command: ["uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8000","--no-access-log"]
 
   nginx:
     image: nginx
@@ -125,9 +138,22 @@ services:
       - ./services/document_service/.env
     command: ["python","main.py"]
 
-
-    
   #   # ------------------ Observability services ------------------
+
+  otel-collector:
+    image: otel/opentelemetry-collector:0.158.0
+    container_name: otel-collector
+    command:
+      - "--config=/etc/otelcol/config.yaml"
+    volumes:
+      - ./backend/core/observability/otel-collector/otel-collector.yaml:/etc/otelcol/config.yaml:ro
+    networks:
+      - my_network
+    ports:
+      - "4317:4317"
+      - "4318:4318"
+    restart: unless-stopped
+
   # prometheus:
   #     image: prom/prometheus:latest
   #     container_name: prometheus-container
@@ -154,24 +180,25 @@ services:
   #       - "3000:3000"
   #     restart: unless-stopped
 
-  # jaeger:
-  #     image: jaegertracing/all-in-one:1.52
-  #     container_name: jaeger-container
-  #     networks:
-  #       - my_network
-  #     ports:
-  #       - "16686:16686"
-  #       - "4317:4317"
-  #       - "6831:6831/udp"
-  #     restart: unless-stopped
 
 networks:
   my_network:
 
 volumes:
   mongodb_data:
+    name: intilaqai_mongodb_data
+
   redis_data:
+    name: intilaqai_redis_data
+
   postgres_data:
+    name: intilaqai_postgres_data
+
   whisper_model_cache:
+    name: intilaqai_whisper_model_cache
+
   prometheus_data:
+    name: intilaqai_prometheus_data
+
   grafana_data:
+    name: intilaqai_grafana_data

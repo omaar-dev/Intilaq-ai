@@ -1,4 +1,4 @@
-from backend.core.trace_logger import trace_calls
+from backend.core.logging.trace_logger import trace_calls
 import inspect
 
 class TraceableService:

@@ -22,7 +22,7 @@ from backend.data_access.mongo.event_outbox.event_outbox_repository import (
 logger = logging.getLogger(__name__)
 
 
-class OutboxScheduler(TraceableService):
+class OutboxScheduler():
 
     def __init__(
         self,
