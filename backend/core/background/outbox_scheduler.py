@@ -1,9 +1,10 @@
-
 import asyncio
 import logging
-from typing import Dict
+from typing import Any
 
-from backend.core.base_service import TraceableService
+from opentelemetry import trace
+from opentelemetry.trace import Status, StatusCode
+
 from backend.core.contracts.events.event_envelope import EventEnvelope
 from backend.core.contracts.publishers.document_event_publisher import (
     DocumentEventPublisher,
@@ -21,68 +22,164 @@ from backend.data_access.mongo.event_outbox.event_outbox_repository import (
 
 logger = logging.getLogger(__name__)
 
+tracer = trace.get_tracer(__name__)
 
-class OutboxScheduler():
 
+class OutboxScheduler:
     def __init__(
         self,
         event_outbox_repo: EventOutboxRepository,
         document_event_publisher: DocumentEventPublisher,
         email_event_publisher: EmailEventPublisher,
         whisper_event_publisher: WhisperEventPublisher,
-    ):
+    ) -> None:
         self.event_outbox_repo = event_outbox_repo
 
-        self.publishers: Dict[str, object] = {
+        self.publishers: dict[str, Any] = {
             "document.": document_event_publisher,
             "notification.email.": email_event_publisher,
             "whisper.": whisper_event_publisher,
             "interview.answer.": whisper_event_publisher,
-
         }
 
         self._running = False
 
-    def _get_publisher(self, event_name: str):
-
+    def _get_publisher(self, event_name: str) -> Any | None:
         for prefix, publisher in self.publishers.items():
-
             if event_name.startswith(prefix):
                 return publisher
 
         return None
 
-    async def run(self):
-
+    async def run(self) -> None:
         self._running = True
-
         logger.info("Outbox scheduler started")
 
-        while self._running:
+        try:
+            while self._running:
+                try:
+                    await self.process_pending_events()
 
-            try:
-                await self.process_pending_events()
+                except asyncio.CancelledError:
+                    raise
 
-            except Exception:
-                logger.exception(
-                    "Unexpected error in outbox scheduler"
+                except Exception:
+                    logger.exception(
+                        "Unexpected error in outbox scheduler"
+                    )
+
+                await asyncio.sleep(2)
+
+        finally:
+            self._running = False
+            logger.info("Outbox scheduler stopped")
+
+        
+    async def process_pending_events(self) -> None:
+        batch_limit = 100
+
+        # Poll the outbox without creating a business span.
+        # Automatic MongoDB instrumentation may still create a DB span.
+        try:
+            events = await self.event_outbox_repo.get_pending_events(
+                limit=batch_limit
+            )
+
+        except asyncio.CancelledError:
+            raise
+
+        except Exception as exc:
+            # Keep failures observable, even when no batch was retrieved.
+            with tracer.start_as_current_span(
+                "outbox.process_batch"
+            ) as batch_span:
+                batch_span.set_attribute(
+                    "outbox.batch.limit", batch_limit
                 )
+                batch_span.set_attribute(
+                    "outbox.batch.result", "failed"
+                )
+                batch_span.set_status(
+                    Status(StatusCode.ERROR, type(exc).__name__)
+                )
+                batch_span.record_exception(exc)
 
-            await asyncio.sleep(2)
+            raise
 
-    async def process_pending_events(self):
-
-        events = await self.event_outbox_repo.get_pending_events(
-            limit=100
-        )
-
+        # No business span for an empty batch.
         if not events:
             return
 
-        for event_document in events:
+        # Trace only batches that contain events.
+        with tracer.start_as_current_span(
+            "outbox.process_batch"
+        ) as batch_span:
+            batch_span.set_attribute(
+                "outbox.batch.limit", batch_limit
+            )
+            batch_span.set_attribute(
+                "outbox.batch.size", len(events)
+            )
+
+            published_count = 0
+            failed_count = 0
+
+            for event_document in events:
+                try:
+                    published = await self._process_event(
+                        event_document
+                    )
+
+                    if published:
+                        published_count += 1
+                    else:
+                        failed_count += 1
+
+                except asyncio.CancelledError:
+                    raise
+
+                except Exception:
+                    failed_count += 1
+                    logger.exception(
+                        "Unexpected error processing outbox event"
+                    )
+
+            batch_span.set_attribute(
+                "outbox.batch.published_count",
+                published_count,
+            )
+            batch_span.set_attribute(
+                "outbox.batch.failed_count",
+                failed_count,
+            )
+            batch_span.set_attribute(
+                "outbox.batch.result", "completed"
+            )
+
+            if failed_count:
+                batch_span.set_status(
+                    Status(
+                        StatusCode.ERROR,
+                        "One or more outbox events failed",
+                    )
+                )
+
+
+    async def _process_event(
+        self,
+        event_document: dict[str, Any],
+    ) -> bool:
+        # Manual instrumentation: one span per event attempt.
+        with tracer.start_as_current_span(
+            "outbox.publish_event"
+        ) as event_span:
+            event_name = event_document.get("event_name", "unknown")
+            event_span.set_attribute(
+                "outbox.event.name",
+                event_name,
+            )
 
             try:
-
                 event = EventEnvelope(
                     event_name=event_document["event_name"],
                     version=event_document["version"],
@@ -91,14 +188,22 @@ class OutboxScheduler():
                     payload=event_document["payload"],
                 )
 
-                publisher = self._get_publisher(
-                    event.event_name
-                )
+                publisher = self._get_publisher(event.event_name)
 
                 if publisher is None:
+                    event_span.set_attribute(
+                        "outbox.event.result",
+                        "no_publisher",
+                    )
+                    event_span.set_status(
+                        Status(
+                            StatusCode.ERROR,
+                            "No publisher found",
+                        )
+                    )
 
                     logger.error(
-                        "No publisher found for event: %s",
+                        "No publisher found for event type: %s",
                         event.event_name,
                     )
 
@@ -107,12 +212,19 @@ class OutboxScheduler():
                         "No publisher found",
                     )
 
-                    continue
+                    return False
 
+                # Publish the event to its destination.
                 await publisher.publish(event)
 
+                # Mark published only after publish succeeds.
                 await self.event_outbox_repo.mark_published(
                     event_document["_id"]
+                )
+
+                event_span.set_attribute(
+                    "outbox.event.result",
+                    "published",
                 )
 
                 logger.info(
@@ -120,7 +232,23 @@ class OutboxScheduler():
                     event.event_name,
                 )
 
+                return True
+
+            except asyncio.CancelledError:
+                raise
+
             except Exception as exc:
+                event_span.set_attribute(
+                    "outbox.event.result",
+                    "failed",
+                )
+                event_span.set_status(
+                    Status(
+                        StatusCode.ERROR,
+                        type(exc).__name__,
+                    )
+                )
+                event_span.record_exception(exc)
 
                 logger.exception(
                     "Failed to publish outbox event"
@@ -131,10 +259,8 @@ class OutboxScheduler():
                     str(exc),
                 )
 
-    async def stop(self):
+                return False
 
+    async def stop(self) -> None:
         self._running = False
-
-        logger.info(
-            "Outbox scheduler stopped"
-        )
+        logger.info("Outbox scheduler stop requested")

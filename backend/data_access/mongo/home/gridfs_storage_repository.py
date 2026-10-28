@@ -1,10 +1,9 @@
 from typing import Optional
 from motor.motor_asyncio import AsyncIOMotorDatabase, AsyncIOMotorGridFSBucket
 from bson import ObjectId, errors as bson_errors
-from backend.core.base_service import TraceableService
 
 
-class GridFSStorageRepository(TraceableService):
+class GridFSStorageRepository():
    
     def __init__(self, bucket: AsyncIOMotorGridFSBucket, db: Optional[AsyncIOMotorDatabase] = None):
         self.fs = bucket

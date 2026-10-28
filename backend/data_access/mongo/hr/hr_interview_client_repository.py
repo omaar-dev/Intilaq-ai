@@ -4,12 +4,11 @@ from motor.motor_asyncio import AsyncIOMotorDatabase
 from bson import ObjectId
 from pymongo import ASCENDING
 
-from backend.core.base_service import TraceableService
 from backend.dtos.hr_dtos.client_session_dto import ClientSessionDTO
 from backend.dtos.hr_dtos.hr_question_answer_dto import HRQuestionAnswerDTO
 
 
-class HRClientSessionRepository(TraceableService):
+class HRClientSessionRepository():
     def __init__(self, db: AsyncIOMotorDatabase):
         self.collection = db["client_sessions"]
 

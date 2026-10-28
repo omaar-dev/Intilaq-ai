@@ -47,7 +47,8 @@ class Settings(BaseSettings):
     OTEL_EXPORTER_OTLP_ENDPOINT : str 
     SERVICE_VERSION : str 
     ENVIRONMENT : str 
-
+    GRAFANA_ADMIN_USER: str 
+    GRAFANA_ADMIN_PASSWORD: str 
 
       # -- REDIS STREAMS (from your .env)
     REDIS_STREAM_AI: str = "intilaq:event:whisper"

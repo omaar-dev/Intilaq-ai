@@ -1,11 +1,10 @@
 from pymongo import ASCENDING
-from backend.core.base_service import TraceableService
 
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
 from backend.dtos.user_dashboard_dto import UserDashboardDto
 
-class InterviewUserDashboard(TraceableService):
+class InterviewUserDashboard():
     def __init__(self , db : AsyncIOMotorDatabase): 
         self.collection = db["user_dashboard"]
 

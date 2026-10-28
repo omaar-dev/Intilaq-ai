@@ -1,9 +1,8 @@
-# backend/core/logging/context.py
 
 import time
-
-from contextvars import ContextVar
-from typing import Optional
+from contextvars import ContextVar, Token
+from typing import NamedTuple, Optional
+from uuid import uuid4
 
 from opentelemetry import trace
 
@@ -34,13 +33,17 @@ logical_start_time_var: ContextVar[Optional[float]] = ContextVar(
 )
 
 
-# Service Context
+class RequestContextTokens(NamedTuple):
+    request_id: Token[Optional[str]]
+    logical_start_time: Token[Optional[float]]
+
+
+# Service Context API
 
 def set_service_context(
     service_name: str,
     environment: str,
 ) -> None:
-
     service_name_var.set(service_name)
     environment_var.set(environment)
 
@@ -53,31 +56,37 @@ def get_environment() -> str:
     return environment_var.get()
 
 
-# Request Context
+# Request Context API
 
 def set_request_context(
     request_id: Optional[str] = None,
-) -> str:
+) -> RequestContextTokens:
+    resolved_request_id = request_id or str(uuid4())
 
-    if not request_id:
-        import uuid
+    request_id_token = request_id_var.set(
+        resolved_request_id
+    )
 
-        request_id = str(uuid.uuid4())
-
-    request_id_var.set(request_id)
-
-    logical_start_time_var.set(
+    start_time_token = logical_start_time_var.set(
         time.perf_counter()
     )
 
-    return request_id
+    return RequestContextTokens(
+        request_id=request_id_token,
+        logical_start_time=start_time_token,
+    )
 
 
-def clear_request_context() -> None:
+def clear_request_context(
+    tokens: RequestContextTokens,
+) -> None:
+    logical_start_time_var.reset(
+        tokens.logical_start_time
+    )
 
-    request_id_var.set(None)
-
-    logical_start_time_var.set(None)
+    request_id_var.reset(
+        tokens.request_id
+    )
 
 
 def get_request_id() -> Optional[str]:
@@ -85,29 +94,21 @@ def get_request_id() -> Optional[str]:
 
 
 def get_logical_time_ms() -> Optional[float]:
+    start_time = logical_start_time_var.get()
 
-    start = logical_start_time_var.get()
-
-    if start is None:
+    if start_time is None:
         return None
 
     return round(
-        (
-            time.perf_counter() - start
-        ) * 1000,
+        (time.perf_counter() - start_time) * 1000,
         3,
     )
 
 
-# OpenTelemetry Trace Context
+# OpenTelemetry Trace Context Access
 
 def get_trace_id() -> str:
-
     span = trace.get_current_span()
-
-    if span is None:
-        return "-"
-
     span_context = span.get_span_context()
 
     if not span_context.is_valid:
@@ -120,12 +121,7 @@ def get_trace_id() -> str:
 
 
 def get_span_id() -> str:
-
     span = trace.get_current_span()
-
-    if span is None:
-        return "-"
-
     span_context = span.get_span_context()
 
     if not span_context.is_valid:

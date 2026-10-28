@@ -2,7 +2,7 @@ import logging
 
 
 APPLICATION_LOGGER_NAME = "intilaqai"
-TRACE_LOGGER_NAME = "intilaqai.trace"
+# TRACE_LOGGER_NAME = "intilaqai.trace"
 
 
 def get_logger(
@@ -19,7 +19,7 @@ def get_logger(
     )
 
 
-def get_trace_logger() -> logging.Logger:
-    return logging.getLogger(
-        TRACE_LOGGER_NAME
-    )
+# def get_trace_logger() -> logging.Logger:
+#     return logging.getLogger(
+#         TRACE_LOGGER_NAME
+#     )

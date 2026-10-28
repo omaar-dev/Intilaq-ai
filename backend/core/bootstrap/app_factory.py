@@ -2,7 +2,6 @@ from fastapi import FastAPI
 from contextlib import asynccontextmanager
 from backend.core.bootstrap.di_setup import make_container
 from backend.core.config import settings
-from backend.core.logging.logging_config import configure_logging
 from backend.core.observability.tracing import configure_tracing
 from backend.core.providers.domain_providers import auth_providers, cv_providers, home_providers, hr_dashboard_service_provider, hr_providers, interview_providers, refresh_token_provider, token_provider, user_provider
 from backend.core.providers.data_access_providers import cv_providers as data_cv_providers
@@ -20,7 +19,15 @@ import sqlalchemy as sa
 from backend.core.providers.domain_providers import snapshot_builder_provider
 from backend.core.bootstrap.mongo_indexes import initialize
 import asyncio
-
+from backend.core.observability.instrumentation.sqlalchemy import (
+    instrument_sqlalchemy,
+)
+from backend.core.observability.instrumentation.httpx import (
+    instrument_httpx,
+)
+from backend.core.logging.logging_config import configure_logging
+from backend.core.observability.instrumentation.mongodb import instrument_mongodb
+from backend.core.observability.instrumentation.redis import instrument_redis
 
 async def create_tables(container):
     engine = container.infra.sqlalchemy_engine()
@@ -56,7 +63,11 @@ async def lifespan(app: FastAPI):
         except asyncio.CancelledError:
             pass
 
-        await container.shutdown_resources()
+        try:
+            app.state.tracer_provider.shutdown()
+        finally:
+            await container.shutdown_resources()
+
    
 
 
@@ -114,6 +125,15 @@ def create_app() -> FastAPI:
         for router in router_group:
             app.include_router(router)
 
+    
     register_exception_handlers(app)
-    configure_tracing(app)
+    app.state.tracer_provider = configure_tracing(app)
+        # Instrument the existing SQLAlchemy AsyncEngine.
+    engine = container.infra.sqlalchemy_engine()
+    instrument_mongodb()
+    instrument_redis()
+    instrument_sqlalchemy(engine)
+    instrument_httpx()
+    
     return app
+

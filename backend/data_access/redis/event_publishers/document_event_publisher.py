@@ -1,5 +1,4 @@
 import json
-from backend.core.base_service import TraceableService
 from backend.core.contracts.publishers.document_event_publisher import DocumentEventPublisher
 from backend.core.providers.redis_provider import stream_xadd
 from backend.core.contracts.events.event_envelope import EventEnvelope
@@ -7,7 +6,7 @@ from redis.asyncio import Redis
 from backend.core.config import settings
 
 
-class RedisDocumentEventPublisher(DocumentEventPublisher , TraceableService):
+class RedisDocumentEventPublisher(DocumentEventPublisher ):
     def __init__ (self , redis:Redis):
             self.redis = redis
     async def publish (self , event : EventEnvelope):

@@ -1,12 +1,11 @@
 import json
 from redis.asyncio import Redis
-from backend.core.base_service import TraceableService
 from backend.core.contracts.publishers.email_event_publisher import EmailEventPublisher
 from backend.core.providers.redis_provider import stream_xadd
 from backend.core.contracts.events.event_envelope import EventEnvelope
 from backend.core.config import settings
 
-class RedisEmailEventPublisher(EmailEventPublisher, TraceableService):
+class RedisEmailEventPublisher(EmailEventPublisher):
     def __init__(self, redis: Redis):
         self.redis = redis
 

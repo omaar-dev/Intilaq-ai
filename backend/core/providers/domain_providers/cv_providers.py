@@ -89,7 +89,6 @@ def get_cv_certification_service(
     return CVCertificationService(db=db , header_repo=header_repo , cert_repo=cert_repo)
 
 
-
 @inject
 def get_cv_volunteering_service(
     db : AsyncSession = Depends(provide_request_postgres_session),
@@ -141,7 +140,7 @@ async def get_cv_download_service(
 ): 
     snapshot_repo = snapshot_repo_factory()
     user_cv_state_repo = cv_state_repo_factory()
-    storage_repo =await storage_repo_factory()
+    storage_repo = storage_repo_factory()
 
     return CVDownloadService (snapshot_repo=snapshot_repo , user_cv_state_repo=user_cv_state_repo , storage_repo=storage_repo)
 

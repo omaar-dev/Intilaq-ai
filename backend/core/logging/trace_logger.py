@@ -1,243 +1,315 @@
+# import functools
+# import inspect
+# import pprint
+# import time
 
-import functools
-import inspect
-import pprint
-import time
+# from opentelemetry import trace
 
-from backend.core.logging.logger import get_trace_logger
-
-
-trace_logger = get_trace_logger()
+# from backend.core.logging.logger import get_trace_logger
 
 
-def _safe_repr(
-    obj,
-    max_len: int = 1000,
-):
-    try:
-        value = pprint.pformat(obj)
+# trace_logger = get_trace_logger()
 
-    except Exception:
-        try:
-            value = repr(obj)
-
-        except Exception:
-            value = "<unrepresentable>"
-
-    if len(value) > max_len:
-        return (
-            value[:max_len]
-            + "...(truncated)"
-        )
-
-    return value
+# tracer = trace.get_tracer(
+#     "intilaqai.application"
+# )
 
 
-def trace_calls(name=None):
+# def _safe_repr(
+#     obj,
+#     max_len: int = 1000,
+# ):
+#     try:
+#         value = pprint.pformat(obj)
 
-    def decorator(func):
+#     except Exception:
 
-        func_name = (
-            name
-            or func.__qualname__
-        )
+#         try:
+#             value = repr(obj)
 
-        # ASYNC
+#         except Exception:
+#             value = "<unrepresentable>"
 
-        if inspect.iscoroutinefunction(func):
+#     if len(value) > max_len:
+#         return (
+#             value[:max_len]
+#             + "...(truncated)"
+#         )
 
-            @functools.wraps(func)
-            async def async_wrapper(
-                *args,
-                **kwargs,
-            ):
+#     return value
 
-                start = time.perf_counter()
 
-                # Arguments
+# def trace_calls(name=None):
 
-                try:
-                    bound = (
-                        inspect.signature(func)
-                        .bind_partial(
-                            *args,
-                            **kwargs,
-                        )
-                    )
+#     def decorator(func):
 
-                    bound.apply_defaults()
+#         func_name = (
+#             name
+#             or func.__qualname__
+#         )
 
-                    bound_arguments = dict(
-                        bound.arguments
-                    )
+#         # ASYNC
 
-                except Exception as e:
+#         if inspect.iscoroutinefunction(func):
 
-                    bound_arguments = {
-                        "__bind_error": repr(e),
-                        "args": _safe_repr(
-                            args,
-                            400,
-                        ),
-                        "kwargs": _safe_repr(
-                            kwargs,
-                            400,
-                        ),
-                    }
+#             @functools.wraps(func)
+#             async def async_wrapper(
+#                 *args,
+#                 **kwargs,
+#             ):
 
-                trace_logger.info(
-                    "[TRACE] Calling async %s()",
-                    func_name,
-                )
+#                 start = time.perf_counter()
 
-                trace_logger.info(
-                    "[TRACE] Arguments: %s",
-                    _safe_repr(
-                        bound_arguments,
-                        800,
-                    ),
-                )
+#                 # OTel Span
 
-                # Execute
+#                 with tracer.start_as_current_span(
+#                     func_name
+#                 ) as span:
 
-                try:
+#                     # Arguments
 
-                    result = await func(
-                        *args,
-                        **kwargs,
-                    )
+#                     try:
 
-                    duration = (
-                        time.perf_counter()
-                        - start
-                    )
+#                         bound = (
+#                             inspect.signature(func)
+#                             .bind_partial(
+#                                 *args,
+#                                 **kwargs,
+#                             )
+#                         )
 
-                    trace_logger.info(
-                        "[TRACE] %s() executed "
-                        "in %.4f sec",
-                        func_name,
-                        duration,
-                    )
+#                         bound.apply_defaults()
 
-                    trace_logger.info(
-                        "[TRACE] Returned: %s",
-                        _safe_repr(
-                            result,
-                            800,
-                        ),
-                    )
+#                         bound_arguments = dict(
+#                             bound.arguments
+#                         )
 
-                    return result
+#                     except Exception as e:
 
-                except Exception as e:
+#                         bound_arguments = {
+#                             "__bind_error": repr(e),
+#                             "args": _safe_repr(
+#                                 args,
+#                                 400,
+#                             ),
+#                             "kwargs": _safe_repr(
+#                                 kwargs,
+#                                 400,
+#                             ),
+#                         }
 
-                    trace_logger.exception(
-                        "[TRACE] %s() raised %s",
-                        func_name,
-                        repr(e),
-                    )
+#                     # Logging
 
-                    raise
+#                     trace_logger.info(
+#                         "[TRACE] Calling async %s()",
+#                         func_name,
+#                     )
 
-            return async_wrapper
+#                     trace_logger.info(
+#                         "[TRACE] Arguments: %s",
+#                         _safe_repr(
+#                             bound_arguments,
+#                             800,
+#                         ),
+#                     )
 
-        # SYNC
+#                     # Execute
 
-        @functools.wraps(func)
-        def sync_wrapper(
-            *args,
-            **kwargs,
-        ):
+#                     try:
 
-            start = time.perf_counter()
+#                         result = await func(
+#                             *args,
+#                             **kwargs,
+#                         )
 
-            # Arguments
+#                         duration = (
+#                             time.perf_counter()
+#                             - start
+#                         )
 
-            try:
-                bound = (
-                    inspect.signature(func)
-                    .bind_partial(
-                        *args,
-                        **kwargs,
-                    )
-                )
+#                         # Span attributes
 
-                bound.apply_defaults()
+#                         span.set_attribute(
+#                             "code.function",
+#                             func_name,
+#                         )
 
-                bound_arguments = dict(
-                    bound.arguments
-                )
+#                         span.set_attribute(
+#                             "code.duration_ms",
+#                             round(
+#                                 duration * 1000,
+#                                 3,
+#                             ),
+#                         )
 
-            except Exception as e:
+#                         # Logging
 
-                bound_arguments = {
-                    "__bind_error": repr(e),
-                    "args": _safe_repr(
-                        args,
-                        400,
-                    ),
-                    "kwargs": _safe_repr(
-                        kwargs,
-                        400,
-                    ),
-                }
+#                         trace_logger.info(
+#                             "[TRACE] %s() executed "
+#                             "in %.4f sec",
+#                             func_name,
+#                             duration,
+#                         )
 
-            trace_logger.info(
-                "[TRACE] Calling sync %s()",
-                func_name,
-            )
+#                         trace_logger.info(
+#                             "[TRACE] Returned: %s",
+#                             _safe_repr(
+#                                 result,
+#                                 800,
+#                             ),
+#                         )
 
-            trace_logger.info(
-                "[TRACE] Arguments: %s",
-                _safe_repr(
-                    bound_arguments,
-                    800,
-                ),
-            )
+#                         return result
 
-            # ----------------------------------
-            # Execute
-            # ----------------------------------
+#                     except Exception as e:
 
-            try:
+#                         span.record_exception(e)
 
-                result = func(
-                    *args,
-                    **kwargs,
-                )
+#                         span.set_attribute(
+#                             "error.type",
+#                             type(e).__name__,
+#                         )
 
-                duration = (
-                    time.perf_counter()
-                    - start
-                )
+#                         trace_logger.exception(
+#                             "[TRACE] %s() raised %s",
+#                             func_name,
+#                             repr(e),
+#                         )
 
-                trace_logger.info(
-                    "[TRACE] %s() executed "
-                    "in %.4f sec",
-                    func_name,
-                    duration,
-                )
+#                         raise
 
-                trace_logger.info(
-                    "[TRACE] Returned: %s",
-                    _safe_repr(
-                        result,
-                        800,
-                    ),
-                )
+#             return async_wrapper
 
-                return result
+#         # SYNC
 
-            except Exception as e:
+#         @functools.wraps(func)
+#         def sync_wrapper(
+#             *args,
+#             **kwargs,
+#         ):
 
-                trace_logger.exception(
-                    "[TRACE] %s() raised %s",
-                    func_name,
-                    repr(e),
-                )
+#             start = time.perf_counter()
 
-                raise
+#             # ----------------------------------------------
+#             # OTel Span
+#             # ----------------------------------------------
 
-        return sync_wrapper
+#             with tracer.start_as_current_span(
+#                 func_name
+#             ) as span:
 
-    return decorator
+#                 # Arguments
+
+#                 try:
+
+#                     bound = (
+#                         inspect.signature(func)
+#                         .bind_partial(
+#                             *args,
+#                             **kwargs,
+#                         )
+#                     )
+
+#                     bound.apply_defaults()
+
+#                     bound_arguments = dict(
+#                         bound.arguments
+#                     )
+
+#                 except Exception as e:
+
+#                     bound_arguments = {
+#                         "__bind_error": repr(e),
+#                         "args": _safe_repr(
+#                             args,
+#                             400,
+#                         ),
+#                         "kwargs": _safe_repr(
+#                             kwargs,
+#                             400,
+#                         ),
+#                     }
+
+#                 # Logging
+
+#                 trace_logger.info(
+#                     "[TRACE] Calling sync %s()",
+#                     func_name,
+#                 )
+
+#                 trace_logger.info(
+#                     "[TRACE] Arguments: %s",
+#                     _safe_repr(
+#                         bound_arguments,
+#                         800,
+#                     ),
+#                 )
+
+#                 # Execute
+
+#                 try:
+
+#                     result = func(
+#                         *args,
+#                         **kwargs,
+#                     )
+
+#                     duration = (
+#                         time.perf_counter()
+#                         - start
+#                     )
+
+#                     span.set_attribute(
+#                         "code.function",
+#                         func_name,
+#                     )
+
+#                     span.set_attribute(
+#                         "code.duration_ms",
+#                         round(
+#                             duration * 1000,
+#                             3,
+#                         ),
+#                     )
+
+#                     trace_logger.info(
+#                         "[TRACE] %s() executed "
+#                         "in %.4f sec",
+#                         func_name,
+#                         duration,
+#                     )
+
+#                     trace_logger.info(
+#                         "[TRACE] Returned: %s",
+#                         _safe_repr(
+#                             result,
+#                             800,
+#                         ),
+#                     )
+
+#                     return result
+
+#                 except Exception as e:
+
+#                     span.record_exception(e)
+
+#                     span.set_attribute(
+#                         "error.type",
+#                         type(e).__name__,
+#                     )
+
+#                     trace_logger.exception(
+#                         "[TRACE] %s() raised %s",
+#                         func_name,
+#                         repr(e),
+#                     )
+
+#                     raise
+
+#         return sync_wrapper
+
+#     return decorator
+
+
+
+

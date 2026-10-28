@@ -4,10 +4,9 @@ from bson import ObjectId
 from motor.motor_asyncio import AsyncIOMotorDatabase, AsyncIOMotorGridFSBucket
 from pymongo import ASCENDING
 
-from backend.core.base_service import TraceableService
 from backend.enums.workflow.media_enum import MediaEnum
 
-class InterviewMediaRepository(TraceableService):
+class InterviewMediaRepository():
     def __init__(self , bucket : AsyncIOMotorGridFSBucket ,  db: Optional[AsyncIOMotorDatabase] = None):
         self.fs = bucket
         self.db = db

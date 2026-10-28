@@ -1,10 +1,9 @@
 from typing import Optional
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
-from backend.core.base_service import TraceableService
 
 
-class HRInterviewEvaluationRepository(TraceableService):
+class HRInterviewEvaluationRepository():
     def __init__(self, db: AsyncIOMotorDatabase):
         self.answers_collection = db["hr_answers"]
 

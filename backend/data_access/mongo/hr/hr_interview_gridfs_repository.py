@@ -7,10 +7,9 @@ import io
 import asyncio
 from typing import Optional, Union
 
-from backend.core.base_service import TraceableService
 
 
-class HRGridFSStorageService(TraceableService):
+class HRGridFSStorageService():
     def __init__(self, bucket: AsyncIOMotorGridFSBucket):
         # don't create bucket here (no running loop guaranteed)
        

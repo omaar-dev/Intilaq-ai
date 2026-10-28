@@ -154,32 +154,48 @@ services:
       - "4318:4318"
     restart: unless-stopped
 
-  # prometheus:
-  #     image: prom/prometheus:latest
-  #     container_name: prometheus-container
-  #     networks:
-  #       - my_network
-  #     volumes:
-  #       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
-  #       - prometheus_data:/prometheus
-  #     ports:
-  #       - "9090:9090"
-  #     restart: unless-stopped
 
-  # grafana:
-  #     image: grafana/grafana:latest
-  #     container_name: grafana-container
-  #     networks:
-  #       - my_network
-  #     environment:
-  #       - GF_SECURITY_ADMIN_USER=admin
-  #       - GF_SECURITY_ADMIN_PASSWORD=admin
-  #     volumes:
-  #       - grafana_data:/var/lib/grafana
-  #     ports:
-  #       - "3000:3000"
-  #     restart: unless-stopped
+  tempo:
+    image: grafana/tempo:latest
+    container_name: tempo-container
 
+    command: ["-config.file=/etc/tempo/tempo.yaml"]
+
+    volumes:
+      - ./backend/core/observability/tempo/tempo.yaml:/etc/tempo/tempo.yaml:ro
+      - tempo_data:/var/tempo
+
+    networks:
+      - my_network
+
+    ports:
+      - "3200:3200"
+
+    restart: unless-stopped
+
+
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana-container
+
+    networks:
+      - my_network
+
+    depends_on:
+      - tempo
+
+    ports:
+      - "3000:3000"
+    
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
+
+    volumes:
+      - grafana_data:/var/lib/grafana
+
+    restart: unless-stopped
 
 networks:
   my_network:
@@ -202,3 +218,7 @@ volumes:
 
   grafana_data:
     name: intilaqai_grafana_data
+
+  tempo_data:
+    name: intilaqai_tempo_data
+

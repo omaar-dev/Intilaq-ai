@@ -1,11 +1,10 @@
 from fastapi import HTTPException
 from pymongo import ASCENDING
-from backend.core.base_service import TraceableService
 from motor.motor_asyncio import AsyncIOMotorDatabase 
 from backend.dtos.question_session_dto import QuestionSessionDTO
 from backend.dtos.interview_session_dto import InterviewSessionDTO
 from backend.dtos.session_summary_dto import SessionSummaryDTO
-class InterviewSessionRepository(TraceableService):
+class InterviewSessionRepository():
     def __init__(self , db : AsyncIOMotorDatabase):
         self.collection = db["interview_sessions"]
 

@@ -25,4 +25,4 @@ class IntilaqFormatter(logging.Formatter):
             f"span_id={record.span_id} | "
             f"logical_time_ms={record.logical_time_ms} | "
             f"{record.getMessage()}"
-        )
+        )    

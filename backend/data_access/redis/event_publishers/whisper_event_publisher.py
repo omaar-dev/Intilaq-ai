@@ -1,6 +1,5 @@
 import json
 from aioredis import Redis
-from backend.core.base_service import TraceableService
 from backend.core.contracts.events.event_envelope import EventEnvelope
 from backend.core.contracts.publishers.whisper_event_publisher import WhisperEventPublisher
 from backend.core.config import settings
@@ -8,7 +7,7 @@ from backend.core.providers.redis_provider import stream_xadd
 
 
 
-class RedisWhisperEventPublisher(WhisperEventPublisher , TraceableService): 
+class RedisWhisperEventPublisher(WhisperEventPublisher ): 
     def __init__(self ,redis : Redis ): 
         self.redis = redis
 
