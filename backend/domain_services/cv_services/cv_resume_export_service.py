@@ -3,11 +3,15 @@ from datetime import datetime, timezone
 from fastapi import HTTPException
 from opentelemetry import trace
 
+from backend.core.logging.context import get_request_id
 from backend.data_access.mongo.event_outbox.event_outbox_repository import (
     EventOutboxRepository,
 )
+from opentelemetry.propagate import inject
+
 from backend.utils.generate_idempotency_key import generate_idempotency_key
 from backend.utils.generate_snapshot_id import generate_snapshot_id
+from backend.utils.generate_ulid_utils import generate_ulid
 from backend.utils.response_schemas import error_response, success_response
 from backend.data_access.postgres.cv.resume_repository import ResumeRepository
 from backend.data_access.postgres.cv.header_repository import CVHeaderRepository
@@ -47,6 +51,8 @@ class CVResumeExportService:
                 "cv.export.requested_formats",
                 ["html", "pdf", "docx"],
             )
+            correlation_id = generate_ulid()
+            request_id = get_request_id()
 
             try:
                 # 1. Validate access and retrieve user data
@@ -130,11 +136,20 @@ class CVResumeExportService:
                         generation_identity
                     )
 
+                    # Capture the active OpenTelemetry context.
+                    trace_carrier = {}
+                    inject(trace_carrier)
+
                     event = EventEnvelope(
                         event_name="document.cv_generation.requested",
                         version=1,
                         occurred_at=datetime.now(timezone.utc),
                         idempotency_key=idempotency_key,
+                        correlation_id=correlation_id,
+                        causation_id=None,
+                        request_id = request_id , 
+                        traceparent=trace_carrier.get("traceparent"),
+                        tracestate=trace_carrier.get("tracestate"),
                         payload={
                             "snapshot_id": snapshot_id,
                             "document_type": "cv",

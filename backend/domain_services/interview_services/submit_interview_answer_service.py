@@ -1,10 +1,13 @@
 from datetime import datetime, timezone
 from bson import ObjectId
 from fastapi import UploadFile
+from opentelemetry.propagate import inject
+from backend.core.logging.context import get_request_id
 from backend.dtos.interview_session_dto import InterviewSessionDTO
 from backend.dtos.question_session_dto import QuestionSessionDTO
 from backend.enums.workflow.stage_enum import WorkFlowStageEnum
 from backend.enums.workflow.status_enum import WorkFlowStatusEnum
+from backend.utils.generate_ulid_utils import generate_ulid
 from backend.utils.response_schemas import success_response, error_response
 from backend.domain_services.interview_services.validator_service import InterviewValidatorService
 from backend.data_access.redis.session_redis_repository import SessionRedisRepository
@@ -184,6 +187,9 @@ class SubmitInterviewAnswerService():
         with tracer.start_as_current_span(
             "interview.answer.build_whisper_event"
         ) as span:
+            correlation_id = generate_ulid()
+            request_id = get_request_id()
+
             event_identity = {
                 "session_id": session_id,
                 "question_id": question_id,
@@ -192,11 +198,19 @@ class SubmitInterviewAnswerService():
             }
             idempotency_key = generate_idempotency_key(event_identity)
 
+            trace_carrier = {}
+            inject(trace_carrier)
+
             event = EventEnvelope(
                 event_name="whisper.requested",
                 version=1,
                 occurred_at=datetime.now(timezone.utc),
                 idempotency_key=idempotency_key,
+                correlation_id=correlation_id,
+                causation_id=None,
+                request_id = request_id , 
+                traceparent=trace_carrier.get("traceparent"),
+                tracestate=trace_carrier.get("tracestate"),
                 payload={
                     "session_id": session_id,
                     "question_id": question_id,

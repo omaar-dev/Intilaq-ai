@@ -1,17 +1,44 @@
+
+from opentelemetry import trace
+
 from dtos.transcription_context import TranscriptionContext
+from Core.base_service import TraceableService
 
 
-class ValidateTranscriptUseCase:
+tracer = trace.get_tracer("intilaqai.speech.use_cases")
+
+
+class ValidateTranscriptUseCase(TraceableService):
 
     async def execute(
         self,
         context: TranscriptionContext,
     ) -> TranscriptionContext:
 
-        if context.transcript is None:
-            raise ValueError("Transcript is missing.")
+        with tracer.start_as_current_span(
+            "speech.transcript.validate"
+        ) as span:
 
-        if not context.transcript.text.strip():
-            raise ValueError("Transcript is empty.")
+            try:
+                if context.transcript is None:
+                    raise ValueError("Transcript is missing.")
 
-        return context
+                if not context.transcript.text.strip():
+                    raise ValueError("Transcript is empty.")
+
+                span.set_attribute(
+                    "speech.transcript.validation.status",
+                    "success",
+                )
+
+                return context
+
+            except Exception as exc:
+                span.record_exception(exc)
+                span.set_status(
+                    trace.Status(
+                        trace.StatusCode.ERROR,
+                        description=str(exc),
+                    )
+                )
+                raise

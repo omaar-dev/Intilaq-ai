@@ -1,6 +1,7 @@
-from datetime import datetime, timezone 
-
+from datetime import datetime, timezone
+from opentelemetry.propagate import inject 
 from backend.core.contracts.events.event_envelope import EventEnvelope
+from backend.core.logging.context import get_request_id
 from backend.data_access.mongo.hr.hr_interview_client_repository import HRClientSessionRepository
 from backend.data_access.mongo.hr.hr_interview_repository import  HRInterviewSessionRepository
 from backend.data_access.mongo.hr.hr_invitation_repository import HRInvitationRepository
@@ -20,6 +21,8 @@ from backend.data_access.mongo.transactions.mongo_transaction_manager import Mon
 from backend.utils.generate_idempotency_key import generate_idempotency_key
 from opentelemetry import trace
 from opentelemetry.trace import Status, StatusCode
+
+from backend.utils.generate_ulid_utils import generate_ulid
 
 tracer = trace.get_tracer("intilaqai.hr.client_session")
 
@@ -269,6 +272,8 @@ class HRClientSessionService():
         with tracer.start_as_current_span(
             "hr.client_session.handle_answer"
         ) as span:
+            correlation_id = generate_ulid()
+            request_id = get_request_id()
             if answer.media_type != "video":
                 span.set_attribute("outcome", "no_event_required")
                 return
@@ -282,12 +287,20 @@ class HRClientSessionService():
             }
 
             idempotency_key = generate_idempotency_key(answer_identity)
+            trace_carrier = {}
+            inject(trace_carrier)
+
 
             event = EventEnvelope(
                 event_name="interview.answer.submitted",
                 version=1,
                 occurred_at=datetime.now(timezone.utc),
                 idempotency_key=idempotency_key,
+                correlation_id=correlation_id,
+                causation_id=None,
+                request_id = request_id , 
+                traceparent=trace_carrier.get("traceparent"),
+                tracestate=trace_carrier.get("tracestate"),
                 payload={
                     "interview_token": session.interview_token,
                     "question_id": answer.question_id,

@@ -18,6 +18,13 @@ class RedisDocumentEventPublisher(DocumentEventPublisher ):
                 "version": event.version,
                 "occurred_at": event.occurred_at.isoformat(),
                 "idempotency_key": event.idempotency_key,
+                # Correlation & Causation
+                "correlation_id": event.correlation_id or "",
+                "causation_id": event.causation_id or "",
+
+                # W3C Trace Context
+                "traceparent": event.traceparent or "",
+                "tracestate": event.tracestate or "",
                 "payload": json.dumps(event.payload),
 
         },

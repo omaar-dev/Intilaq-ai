@@ -42,6 +42,19 @@ class Settings(BaseSettings):
     idempotency_claim_ttl_seconds: int = 60
 
     SERVICE_NAME: str 
+    # ---- Service ----
+    SERVICE_VERSION: str 
+    DEPLOYMENT_ENVIRONMENT: str 
+
+    # ---- OpenTelemetry ----
+    OTEL_EXPORTER_OTLP_ENDPOINT: str
+    OTEL_EXPORTER_OTLP_INSECURE: bool 
+
+    # ---- Batch Span Processor ----
+    OTEL_BSP_MAX_QUEUE_SIZE: int 
+    OTEL_BSP_MAX_EXPORT_BATCH_SIZE: int
+    OTEL_BSP_SCHEDULE_DELAY: int 
+    OTEL_BSP_EXPORT_TIMEOUT: int 
 
     class Config:
         env_file = ".env"

@@ -1,4 +1,5 @@
 from abc import ABC , abstractmethod
+
 from backend.core.contracts.events.event_envelope import EventEnvelope
 
 class DocumentEventPublisher(ABC):
@@ -6,3 +7,14 @@ class DocumentEventPublisher(ABC):
     async def publish (self , event : EventEnvelope) -> None:
 
         raise NotImplementedError("publish method must be implemented")
+
+
+
+
+    
+
+
+
+
+
+    

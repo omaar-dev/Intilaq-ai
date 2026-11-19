@@ -1,10 +1,10 @@
-# infra/redis/stream_client.py
-
 import json
 from Core.config import settings
 from Core.logger import logger
 from Domain.contracts.events.event_envelope import EventEnvelope
 from utils.date_utils import parse_iso
+
+
 class RedisStreamClient:
 
     def __init__(self, redis):
@@ -57,6 +57,11 @@ class RedisStreamClient:
                     version=int(payload["version"]),
                     occurred_at=parse_iso(payload["occurred_at"]),
                     idempotency_key=payload["idempotency_key"],
+                    request_id=payload.get("request_id"),
+                    correlation_id=payload.get("correlation_id") or None,
+                    causation_id=payload.get("causation_id") or None,
+                    traceparent=payload.get("traceparent") or None,
+                    tracestate=payload.get("tracestate") or None,
                     payload=raw_payload,
                     _message_id=message_id,   # 👈 هنا الربط
                 )
@@ -84,6 +89,11 @@ class RedisStreamClient:
                         version=int(payload["version"]),
                         occurred_at=parse_iso(payload["occurred_at"]),
                         idempotency_key=payload["idempotency_key"],
+                        request_id=payload.get("request_id"),
+                        correlation_id=payload.get("correlation_id") or None,
+                        causation_id=payload.get("causation_id") or None,
+                        traceparent=payload.get("traceparent") or None,
+                        tracestate=payload.get("tracestate") or None,
                         payload=raw_payload,
                         _message_id=message_id,   
                     )

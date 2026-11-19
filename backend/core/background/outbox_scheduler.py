@@ -180,12 +180,20 @@ class OutboxScheduler:
             )
 
             try:
+                                
                 event = EventEnvelope(
-                    event_name=event_document["event_name"],
-                    version=event_document["version"],
-                    occurred_at=event_document["occurred_at"],
-                    idempotency_key=event_document["idempotency_key"],
-                    payload=event_document["payload"],
+                        event_name=event_document["event_name"],
+                        version=event_document["version"],
+                        occurred_at=event_document["occurred_at"],
+                        idempotency_key=event_document["idempotency_key"],
+                        payload=event_document["payload"],
+
+                        correlation_id=event_document.get("correlation_id"),
+                        causation_id=event_document.get("causation_id"),
+                        request_id=event_document.get("request_id"),
+                        traceparent=event_document.get("traceparent") or None,
+                        tracestate=event_document.get("tracestate") or None,
+                    
                 )
 
                 publisher = self._get_publisher(event.event_name)

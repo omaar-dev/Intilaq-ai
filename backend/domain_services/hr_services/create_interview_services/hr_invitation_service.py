@@ -1,5 +1,9 @@
 from datetime import datetime , timezone
+
+from opentelemetry.propagate import inject
+from backend.core.logging.context import get_request_id
 from backend.utils.generate_idempotency_key import generate_idempotency_key
+from backend.utils.generate_ulid_utils import generate_ulid
 from backend.utils.response_schemas import success_response, error_response
 from backend.data_access.mongo.hr.hr_invitation_repository import HRInvitationRepository
 from backend.data_access.postgres.hr.hr_user_repository import HRUserRepository
@@ -33,6 +37,8 @@ class HRInvitationService:
         with tracer.start_as_current_span(
             "hr.invitation.send"
         ) as span:
+            correlation_id = generate_ulid()
+            request_id = get_request_id()
             try:
                 # 1. Fetch interview
                 with tracer.start_as_current_span(
@@ -115,6 +121,9 @@ class HRInvitationService:
                     idempotency_key = generate_idempotency_key(
                         invitation_identity
                     )
+                    trace_carrier = {}
+                    inject(trace_carrier)
+
 
                     event = EventEnvelope(
                         event_name=(
@@ -123,6 +132,11 @@ class HRInvitationService:
                         version=1,
                         occurred_at=datetime.now(timezone.utc),
                         idempotency_key=idempotency_key,
+                        correlation_id=correlation_id,
+                        causation_id=None,
+                        request_id = request_id , 
+                        traceparent=trace_carrier.get("traceparent"),
+                        tracestate=trace_carrier.get("tracestate"),
                         payload={
                             "emails": normalized_emails,
                             "job_title": job_title,

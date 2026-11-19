@@ -6,3 +6,11 @@ pydantic==2.10.4
 pydantic-settings==2.0.3
 docxtpl
 motor==3.6.0
+opentelemetry-api == 1.45.1
+opentelemetry-sdk == 1.45.1
+opentelemetry-exporter-otlp-proto-grpc == 1.45.1
+opentelemetry-instrumentation-fastapi == 0.66b1
+opentelemetry-instrumentation-redis == 0.66b1
+opentelemetry-instrumentation-httpx == 0.66b1
+httpx==0.28.1
+opentelemetry-instrumentation-pymongo==0.66b1

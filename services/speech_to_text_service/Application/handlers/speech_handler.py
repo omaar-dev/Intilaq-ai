@@ -1,6 +1,18 @@
+
+from opentelemetry import trace
+from opentelemetry.trace import Status, StatusCode
+
 from Core.base_service import TraceableService
-from Core.logger import logger
+from Core.logging.logger import get_logger
+
 from dtos.transcription_context import TranscriptionContext
+
+
+logger = get_logger(__name__)
+
+tracer = trace.get_tracer(
+    "intilaqai.speech.handler"
+)
 
 
 class SpeechHandler(TraceableService):
@@ -19,54 +31,178 @@ class SpeechHandler(TraceableService):
 
     async def handle(self, envelope):
 
-        route = self.routes.get(envelope.event_name)
+        with tracer.start_as_current_span(
+            "speech.handler.handle"
+        ) as handler_span:
 
-        if not route:
-            logger.warning(
-                "event.routing.not_found",
-                extra={
-                    "event_name": envelope.event_name,
-                    "available_routes": list(self.routes.keys()),
-                    "service": self.consumer_name,
-                }
+            handler_span.set_attribute(
+                "messaging.destination.name",
+                envelope.event_name,
             )
-            return
 
-        mapper, workflow = route
-
-        # 1. Map envelope -> domain event
-        event = mapper(envelope)
-
-        # 2. Check whether this event was already processed
-        already_processed = await self.processed_repo.is_processed(
-            idempotency_key=event.idempotency_key,
-            consumer_name=self.consumer_name,
-        )
-
-        if already_processed:
-            logger.info(
-                "event.already_processed",
-                extra={
-                    "event_name": event.event_name,
-                    "idempotency_key": event.idempotency_key,
-                    "consumer": self.consumer_name,
-                }
+            handler_span.set_attribute(
+                "messaging.consumer.name",
+                self.consumer_name,
             )
-            return
 
-        # 3. Build transcription context
-        context = TranscriptionContext(
-            event=event
-        )
+            handler_span.set_attribute(
+                "app.event.idempotency_key",
+                envelope.idempotency_key,
+            )
 
-        # 4. Execute workflow with retry policy
-        await self.retry_policy.run(
-            key=event.idempotency_key,
-            action=lambda: workflow.execute(context),
-        )
+            try:
 
-        # 5. Mark event as successfully processed
-        await self.processed_repo.mark_processed(
-            idempotency_key=event.idempotency_key,
-            consumer_name=self.consumer_name,
-        )
+                # 1. Route Event
+                with tracer.start_as_current_span(
+                    "speech.handler.routing"
+                ) as routing_span:
+
+                    route = self.routes.get(
+                        envelope.event_name
+                    )
+
+                    routing_span.set_attribute(
+                        "event.name",
+                        envelope.event_name,
+                    )
+
+                    if not route:
+
+                        routing_span.set_status(
+                            Status(
+                                StatusCode.ERROR,
+                                "Route not found",
+                            )
+                        )
+
+                        logger.warning(
+                            "event.routing.not_found",
+                            extra={
+                                "event_name": envelope.event_name,
+                                "available_routes": list(
+                                    self.routes.keys()
+                                ),
+                                "consumer": self.consumer_name,
+                            },
+                        )
+
+                        return
+
+                mapper, workflow = route
+
+                # 2. Map Envelope -> Domain Event
+                with tracer.start_as_current_span(
+                    "speech.handler.mapping"
+                ) as mapping_span:
+
+                    event = mapper(envelope)
+
+                    mapping_span.set_attribute(
+                        "event.name",
+                        event.event_name,
+                    )
+
+                    mapping_span.set_attribute(
+                        "app.event.idempotency_key",
+                        event.idempotency_key,
+                    )
+
+                # 3. Check Idempotency
+                with tracer.start_as_current_span(
+                    "speech.handler.idempotency_check"
+                ) as idempotency_span:
+
+                    already_processed = (
+                        await self.processed_repo.is_processed(
+                            idempotency_key=event.idempotency_key,
+                            consumer_name=self.consumer_name,
+                        )
+                    )
+
+                    idempotency_span.set_attribute(
+                        "event.already_processed",
+                        already_processed,
+                    )
+
+                if already_processed:
+
+                    logger.info(
+                        "event.already_processed",
+                        extra={
+                            "event_name": event.event_name,
+                            "idempotency_key": event.idempotency_key,
+                            "consumer": self.consumer_name,
+                        },
+                    )
+
+                    return
+
+                # 4. Build Transcription Context
+                with tracer.start_as_current_span(
+                    "speech.handler.context_build"
+                ):
+
+                    context = TranscriptionContext(
+                        event=event
+                    )
+
+                # 5. Execute Workflow with Retry
+                with tracer.start_as_current_span(
+                    "speech.handler.workflow_execute"
+                ) as workflow_span:
+
+                    workflow_span.set_attribute(
+                        "event.name",
+                        event.event_name,
+                    )
+
+                    workflow_span.set_attribute(
+                        "consumer.name",
+                        self.consumer_name,
+                    )
+
+                    await self.retry_policy.run(
+                        key=event.idempotency_key,
+                        action=lambda: workflow.execute(context),
+                    )
+
+                # 6. Mark Event as Processed
+                with tracer.start_as_current_span(
+                    "speech.handler.mark_processed"
+                ):
+
+                    await self.processed_repo.mark_processed(
+                        idempotency_key=event.idempotency_key,
+                        consumer_name=self.consumer_name,
+                    )
+
+                logger.info(
+                    "event.processing.completed",
+                    extra={
+                        "event_name": event.event_name,
+                        "idempotency_key": event.idempotency_key,
+                        "consumer": self.consumer_name,
+                    },
+                )
+
+            except Exception as exc:
+
+                handler_span.record_exception(exc)
+
+                handler_span.set_status(
+                    Status(
+                        StatusCode.ERROR,
+                        str(exc),
+                    )
+                )
+
+                logger.exception(
+                    "event.processing.failed",
+                    extra={
+                        "event_name": envelope.event_name,
+                        "idempotency_key": envelope.idempotency_key,
+                        "consumer": self.consumer_name,
+                    },
+                )
+
+                raise

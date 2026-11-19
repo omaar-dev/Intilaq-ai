@@ -2,7 +2,6 @@ from backend.data_access.mongo.hr.hr_interview_client_repository import HRClient
 from typing import Dict, List
 from datetime import datetime, timezone
 from backend.data_access.mongo.hr.hr_interview_repository import HRInterviewSessionRepository
-from backend.data_access.mongo.hr.hr_invitation_repository import HRInvitationRepository
 from backend.utils.status_utils import compute_evaluation_status
 from backend.utils.date_utils import parse_date_range
 from opentelemetry import trace

@@ -1,8 +1,26 @@
+
 from Core.tracing import trace_calls
-import inspect
+
 
 class TraceableService:
-    def __init_subclass__(cls):
-        for attr_name, attr_value in cls.__dict__.items():
-            if callable(attr_value) and not attr_name.startswith("_"):
-                setattr(cls, attr_name, trace_calls()(attr_value))
+
+    __trace_methods__ = ("execute",)
+
+    def __init_subclass__(cls, **kwargs):
+        super().__init_subclass__(**kwargs)
+
+        for method_name in cls.__trace_methods__:
+
+            method = cls.__dict__.get(method_name)
+
+            if method is None:
+                continue
+
+            if not callable(method):
+                continue
+
+            setattr(
+                cls,
+                method_name,
+                trace_calls()(method),
+            )

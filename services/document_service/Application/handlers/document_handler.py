@@ -1,5 +1,14 @@
+from opentelemetry import trace
+from opentelemetry.trace import Status, StatusCode
+
+from Core.logging.logger import get_logger
 from Core.base_service import TraceableService
-from Core.logger import logger
+
+
+logger = get_logger(__name__)
+
+tracer = trace.get_tracer("intilaqai.document.handler")
+
 
 class DocumentHandler(TraceableService):
 
@@ -17,48 +26,181 @@ class DocumentHandler(TraceableService):
 
     async def handle(self, envelope):
 
-        route = self.routes.get(envelope.event_name)
+        with tracer.start_as_current_span(
+            "document.handler.handle"
+        ) as handler_span:
 
-        if not route:
-            logger.warning(
-                "event.routing.not_found",
-                extra={
-                    "event_name": envelope.event_name,
-                    "available_routes": list(self.routes.keys()),
-                    "service": self.consumer_name,
-                }
+            handler_span.set_attribute(
+                "messaging.destination.name",
+                envelope.event_name,
             )
-            return
 
-        mapper, use_case = route
-
-        domain_event = mapper(envelope)
-
-        # 1. Check whether this event was already processed
-        already_processed = await self.processed_repo.is_processed(
-            idempotency_key=domain_event.idempotency_key,
-            consumer_name=self.consumer_name,
-        )
-
-        if already_processed:
-            logger.info(
-                "event.already_processed",
-                extra={
-                    "event_name": domain_event.event_name,
-                    "idempotency_key": domain_event.idempotency_key,
-                    "consumer": self.consumer_name,
-                }
+            handler_span.set_attribute(
+                "messaging.consumer.name",
+                self.consumer_name,
             )
-            return
 
-        # 2. Execute with retry policy
-        await self.retry_policy.run(
-            key=domain_event.idempotency_key,
-            action=lambda: use_case.execute(domain_event)
-        )
+            handler_span.set_attribute(
+                "messaging.message.id",
+                envelope.idempotency_key,
+            )
 
-        # 3. Mark as successfully processed
-        await self.processed_repo.mark_processed(
-            idempotency_key=domain_event.idempotency_key,
-            consumer_name=self.consumer_name,
-        )
+            try:
+
+                # 1. Routing
+                with tracer.start_as_current_span(
+                    "document.handler.routing"
+                ) as routing_span:
+
+                    route = self.routes.get(
+                        envelope.event_name
+                    )
+
+                    routing_span.set_attribute(
+                        "event.name",
+                        envelope.event_name,
+                    )
+
+                    if not route:
+
+                        routing_span.set_status(
+                            Status(
+                                StatusCode.ERROR,
+                                "Route not found",
+                            )
+                        )
+
+                        logger.warning(
+                            "event.routing.not_found",
+                            extra={
+                                "event_name": envelope.event_name,
+                                "consumer": self.consumer_name,
+                                "available_routes": list(
+                                    self.routes.keys()
+                                ),
+                            },
+                        )
+
+                        return
+
+                mapper, use_case = route
+
+                # 2. Mapping
+                with tracer.start_as_current_span(
+                    "document.handler.mapping"
+                ) as mapping_span:
+
+                    domain_event = mapper(envelope)
+
+                    mapping_span.set_attribute(
+                        "event.name",
+                        domain_event.event_name,
+                    )
+
+                    mapping_span.set_attribute(
+                        "event.idempotency_key",
+                        domain_event.idempotency_key,
+                    )
+
+                # 3. Idempotency check
+                with tracer.start_as_current_span(
+                    "document.handler.idempotency_check"
+                ) as idempotency_span:
+
+                    already_processed = (
+                        await self.processed_repo.is_processed(
+                            idempotency_key=(
+                                domain_event.idempotency_key
+                            ),
+                            consumer_name=self.consumer_name,
+                        )
+                    )
+
+                    idempotency_span.set_attribute(
+                        "event.already_processed",
+                        already_processed,
+                    )
+
+                if already_processed:
+
+                    logger.info(
+                        "event.already_processed",
+                        extra={
+                            "event_name": domain_event.event_name,
+                            "idempotency_key": (
+                                domain_event.idempotency_key
+                            ),
+                            "consumer": self.consumer_name,
+                        },
+                    )
+
+                    return
+
+                # 4. Execute business use case
+                with tracer.start_as_current_span(
+                    "document.handler.execute"
+                ) as execution_span:
+
+                    execution_span.set_attribute(
+                        "event.name",
+                        domain_event.event_name,
+                    )
+
+                    execution_span.set_attribute(
+                        "consumer.name",
+                        self.consumer_name,
+                    )
+
+                    await self.retry_policy.run(
+                        key=domain_event.idempotency_key,
+                        action=lambda: use_case.execute(
+                            domain_event
+                        ),
+                    )
+
+                # 5. Mark processed
+                with tracer.start_as_current_span(
+                    "document.handler.mark_processed"
+                ):
+
+                    await self.processed_repo.mark_processed(
+                        idempotency_key=(
+                            domain_event.idempotency_key
+                        ),
+                        consumer_name=self.consumer_name,
+                    )
+
+                logger.info(
+                    "event.processing.completed",
+                    extra={
+                        "event_name": domain_event.event_name,
+                        "idempotency_key": (
+                            domain_event.idempotency_key
+                        ),
+                        "consumer": self.consumer_name,
+                    },
+                )
+
+            except Exception as exc:
+
+                handler_span.record_exception(exc)
+
+                handler_span.set_status(
+                    Status(
+                        StatusCode.ERROR,
+                        str(exc),
+                    )
+                )
+
+                logger.exception(
+                    "event.processing.failed",
+                    extra={
+                        "event_name": envelope.event_name,
+                        "consumer": self.consumer_name,
+                        "idempotency_key": (
+                            envelope.idempotency_key
+                        ),
+                    },
+                )
+
+                raise

@@ -11,6 +11,11 @@ class EventEnvelope:
     idempotency_key: str
     payload: Dict[str, Any]
     _message_id: Optional[str] = None
+    correlation_id: Optional[str] = None
+    causation_id: Optional[str] = None
+    request_id: Optional[str] = None
+    traceparent: Optional[str] = None
+    tracestate: Optional[str] = None
 
 
 

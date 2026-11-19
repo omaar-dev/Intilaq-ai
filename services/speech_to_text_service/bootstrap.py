@@ -3,7 +3,7 @@ from Infra.stream_client import RedisStreamClient
 from Infra.mongodb import get_hr_interview_session_repo, get_hr_media_repo, get_interview_client_repo, get_interview_media_repo , get_interview_session_repo, get_processed_repo
 from redis.asyncio import Redis
 from Core.config import settings 
-from Core.logging_config import configure_logging
+from Core.logging.logging_config import configure_logging
 from Infra.redis_client import get_redis
 from Application.mappers.event_mapper import EventMapper
 from Domain.policies.retry_policy import RetryPolicy
@@ -32,11 +32,22 @@ from Application.use_cases.initialize_workspace_use_case import InitializeWorksp
 from Application.use_cases.load_hr_interview_question_use_case import LoadHRQuestionUseCase
 from Application.use_cases.load_interview_question_use_case import LoadInterviewQuestionUseCase
 from Application.use_cases.save_client_transcript_use_case import SaveClientTranscriptUseCase
+from observability.tracing import initialize_tracing
+from observability.instrumentation.redis import instrument_redis
+from observability.instrumentation.mongodb import instrument_mongodb
+from observability.instrumentation.httpx import instrument_httpx
 
 
 
 async def bootstrap():
-    configure_logging("speech_to_text_service")
+
+    configure_logging(service_name=settings.SERVICE_NAME)
+
+    initialize_tracing()
+    instrument_redis()
+    instrument_httpx()
+    instrument_mongodb()   
+    
 
     # ---- Infra ----
     processed_repo = await get_processed_repo()

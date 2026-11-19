@@ -2,10 +2,12 @@
 from datetime import datetime, timezone
 import secrets
 
+from opentelemetry.propagate import inject
 from sqlalchemy.ext.asyncio import AsyncSession
 from opentelemetry import trace
 from opentelemetry.trace import Status, StatusCode
 
+from backend.core.logging.context import get_request_id
 from backend.utils.response_schemas import success_response, error_response
 from backend.data_access.postgres.hr.hr_auth_repository import HRRepository
 from backend.core.contracts.events.event_envelope import EventEnvelope
@@ -125,8 +127,13 @@ class HRVerificationService:
     async def resend_code(self, email: str):
         with tracer.start_as_current_span(
             "hr.verification.resend_code"
+            
         ) as span:
+            correlation_id = generate_ulid()
+            request_id = get_request_id()
             try:
+                
+                
                 with tracer.start_as_current_span(
                     "hr.verification.lookup_account"
                 ) as lookup_span:
@@ -175,6 +182,8 @@ class HRVerificationService:
                         "hr.verification.outcome",
                         "success",
                     )
+                    trace_carrier = {}
+                    inject(trace_carrier)
 
                 event = EventEnvelope(
                     event_name=(
@@ -183,6 +192,11 @@ class HRVerificationService:
                     version=1,
                     occurred_at=datetime.now(timezone.utc),
                     idempotency_key=generate_ulid(),
+                    correlation_id=correlation_id,
+                    causation_id=None,
+                    request_id = request_id , 
+                    traceparent=trace_carrier.get("traceparent"),
+                    tracestate=trace_carrier.get("tracestate"),
                     payload={
                         "email": email,
                         "verification_code": new_code,

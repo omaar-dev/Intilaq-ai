@@ -14,11 +14,25 @@ class Settings(BaseSettings):
     MONGO_INITDB_ROOT_PASSWORD: str
 
 
-
-# Whisper Microservice Config
-    # WHISPER_SERVICE_URL=http://speech_to_text_service:5001/api/transcribe
     WHISPER_MODEL_PATH: str 
     WHISPER_MODEL_NAME: str 
+
+
+
+    SERVICE_VERSION : str 
+    DEPLOYMENT_ENVIRONMENT : str 
+
+
+    OTEL_EXPORTER_OTLP_ENDPOINT : str 
+    OTEL_EXPORTER_OTLP_INSECURE : bool
+
+        # ---- Batch Span Processor ----
+    OTEL_BSP_MAX_QUEUE_SIZE : int
+    OTEL_BSP_MAX_EXPORT_BATCH_SIZE : int
+    OTEL_BSP_SCHEDULE_DELAY  : int 
+    OTEL_BSP_EXPORT_TIMEOUT : int
+
+    
     
 
     class Config:

@@ -2,10 +2,12 @@
 from datetime import datetime, timezone
 import secrets
 
+from opentelemetry.propagate import inject
 from sqlalchemy.ext.asyncio import AsyncSession
 from opentelemetry import trace
 from opentelemetry.trace import Status, StatusCode
 
+from backend.core.logging.context import get_request_id
 from backend.utils.generate_ulid_utils import generate_ulid
 from backend.utils.response_schemas import success_response, error_response
 from backend.data_access.postgres.hr.hr_auth_repository import HRRepository
@@ -31,6 +33,10 @@ class HRRegisterService:
 
     async def register(self, request):
         with tracer.start_as_current_span("hr.register") as span:
+
+            correlation_id = generate_ulid()
+            request_id = get_request_id()
+            
             try:
                 if request.password != request.confirm_password:
                     span.set_attribute(
@@ -101,12 +107,20 @@ class HRRegisterService:
                         "hr.register.outcome",
                         "success",
                     )
+                    trace_carrier = {}
+                    inject(trace_carrier)
+                    
 
                 event = EventEnvelope(
                     event_name="notification.email.hr_verification_code",
                     version=1,
                     occurred_at=datetime.now(timezone.utc),
                     idempotency_key=generate_ulid(),
+                    correlation_id=correlation_id,
+                    causation_id=None,
+                    request_id = request_id , 
+                    traceparent=trace_carrier.get("traceparent"),
+                    tracestate=trace_carrier.get("tracestate"),
                     payload={
                         "email": request.business_email,
                         "verification_code": code,

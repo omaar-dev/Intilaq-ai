@@ -1,5 +1,3 @@
-
-
 from datetime import datetime, timezone
 from enum import unique
 from typing import Any, Dict, List
@@ -16,6 +14,15 @@ class EventOutboxRepository:
             "event_name": event.event_name,
             "version": event.version,
             "occurred_at": event.occurred_at,
+
+            # Correlation & Causation
+            "correlation_id": event.correlation_id,
+            "causation_id":event.causation_id,
+            
+            # W3C Trace Context
+            "traceparent": event.traceparent or "",
+            "tracestate": event.tracestate or "",
+
             "idempotency_key": event.idempotency_key,
             "payload": event.payload,
             "status": "pending",

@@ -6,16 +6,26 @@ from infra.Email.smtp_sender import EmailSenderService
 from infra.stream_client import RedisStreamClient
 from infra.redis_client import get_redis
 from Domain.policies.retry_policy import RetryPolicy
-from Core.logging_config import configure_logging
+
+from Core.logging.logging_config import configure_logging
 from Application.use_cases.send_auth_code import SendAuthCodeEmailUseCase
 from Application.Mappers.send_code_event_mapper import map_envelope_to_send_code_event
 from Application.Mappers.invitation_event_mapper import map_envelope_to_invitation_event
 from infra.mongodb import get_processed_repo
+from observability.instrumentation.httpx import instrument_httpx
+from observability.instrumentation.redis import instrument_redis
+from observability.tracing import initialize_tracing
+
 
 
 async def bootstrap():
-    # 1️⃣ logging
-    configure_logging("notification_service")
+    configure_logging(service_name=settings.SERVICE_NAME)
+
+    initialize_tracing()
+
+    instrument_redis()
+    instrument_httpx()
+    
 
     # 2️⃣ infra init
     processed_repo = await get_processed_repo()

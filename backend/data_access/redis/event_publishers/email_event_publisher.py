@@ -19,6 +19,15 @@ class RedisEmailEventPublisher(EmailEventPublisher):
                 "occurred_at": event.occurred_at.isoformat(),
                 "idempotency_key": event.idempotency_key,
                 "payload": json.dumps(event.payload),
+                
+                # Correlation & Causation
+                "correlation_id": event.correlation_id or "",
+                "causation_id": event.causation_id or "",
+                "request_id": event.request_id or "",
+
+                # W3C Trace Context
+                "traceparent": event.traceparent or "",
+                "tracestate": event.tracestate or "",
 
         },
     )

@@ -107,6 +107,7 @@ class HRAuthService:
                     secure=True,
                     path="/",
                 )
+                
                 result.set_cookie(
                     "refresh_token",
                     refresh_token,

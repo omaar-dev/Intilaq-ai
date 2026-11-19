@@ -4,6 +4,7 @@ from backend.core.logging.context import (
     get_environment,
     get_logical_time_ms,
     get_request_id,
+    get_correlation_id,
     get_service_name,
     get_span_id,
     get_trace_id,
@@ -24,6 +25,7 @@ class ContextFilter(logging.Filter):
         record.request_id = (
             get_request_id() or "-"
         )
+        record.correlation_id = get_correlation_id() or "-"
 
         record.trace_id = get_trace_id()
 

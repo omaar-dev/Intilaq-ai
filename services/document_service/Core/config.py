@@ -16,7 +16,21 @@ class Settings(BaseSettings):
     MONGO_INITDB_ROOT_USERNAME: str
     MONGO_INITDB_ROOT_PASSWORD: str
 
-  
+
+    SERVICE_VERSION : str 
+    DEPLOYMENT_ENVIRONMENT : str 
+
+
+    OTEL_EXPORTER_OTLP_ENDPOINT : str 
+    OTEL_EXPORTER_OTLP_INSECURE : bool
+
+        # ---- Batch Span Processor ----
+    OTEL_BSP_MAX_QUEUE_SIZE : int
+    OTEL_BSP_MAX_EXPORT_BATCH_SIZE : int
+    OTEL_BSP_SCHEDULE_DELAY  : int 
+    OTEL_BSP_EXPORT_TIMEOUT : int
+
+    
 
     class Config:
         env_file = ".env"
