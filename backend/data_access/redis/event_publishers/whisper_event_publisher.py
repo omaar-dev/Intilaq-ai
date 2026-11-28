@@ -1,5 +1,5 @@
 import json
-from aioredis import Redis
+from redis.asyncio import Redis
 from backend.core.contracts.events.event_envelope import EventEnvelope
 from backend.core.contracts.publishers.whisper_event_publisher import WhisperEventPublisher
 from backend.core.config import settings

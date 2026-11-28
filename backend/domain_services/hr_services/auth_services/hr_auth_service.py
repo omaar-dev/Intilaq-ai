@@ -11,6 +11,7 @@ from backend.domain_services.token_services.token_service import TokenService
 from backend.domain_services.token_services.refresh_token_service import (
     RefreshTokenService,
 )
+from backend.core.config import settings
 
 
 tracer = trace.get_tracer("intilaqai.hr.auth")
@@ -103,7 +104,7 @@ class HRAuthService:
                     access_token,
                     httponly=True,
                     samesite="None",
-                    max_age=999999999999999999,
+                    max_age=settings.HR_AUTH_COOKIE_MAX_AGE,
                     secure=True,
                     path="/",
                 )
@@ -113,7 +114,7 @@ class HRAuthService:
                     refresh_token,
                     httponly=True,
                     samesite="None",
-                    max_age=999999999999999999,
+                    max_age=settings.HR_AUTH_COOKIE_MAX_AGE,
                     secure=True,
                     path="/",
                 )

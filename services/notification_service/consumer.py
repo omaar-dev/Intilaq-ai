@@ -2,11 +2,18 @@
 from opentelemetry import trace
 from opentelemetry.propagate import extract
 from opentelemetry.trace import SpanKind, Status, StatusCode
+from time import perf_counter
 
 from Core.logging.logger import get_logger
 from Core.logging.context import (
     set_message_context,
     clear_message_context,
+)
+from observability.metrics import (
+    record_event,
+    record_workflow_started,
+    record_workflow_result,
+    record_domain_failure,
 )
 
 logger = get_logger(__name__)
@@ -16,11 +23,23 @@ tracer = trace.get_tracer(
 )
 
 
+def workflow_for_event(event_name: str) -> str:
+    if event_name == "notification.email.interview_invitation":
+        return "email_invitation"
+    if event_name == "notification.email.password_reset":
+        return "password_reset_email"
+    return "email_verification_code"
+
+
 async def run_consumer(handler, stream):
 
     logger.info("Notification consumer started")
 
     async for message in stream.consume():
+        started = perf_counter()
+        event_name = getattr(message, "event_name", "unknown")
+        workflow = workflow_for_event(event_name)
+        record_workflow_started(workflow)
 
         # Extract OpenTelemetry propagation context.
         carrier = {
@@ -86,8 +105,16 @@ async def run_consumer(handler, stream):
 
                 try:
                     await handler.handle(message)
+                    duration_ms = (perf_counter() - started) * 1000
+                    record_event(event_name, "processed", duration_ms)
+                    record_workflow_result(workflow, "completed", duration_ms)
 
                 except Exception as exc:
+
+                    duration_ms = (perf_counter() - started) * 1000
+                    record_event(event_name, "failed", duration_ms)
+                    record_workflow_result(workflow, "failed", duration_ms)
+                    record_domain_failure(workflow, "email_delivery")
 
                     span.record_exception(exc)
                     span.set_status(
@@ -106,7 +133,7 @@ async def run_consumer(handler, stream):
 
                     # Failure handling must not hide the original error.
                     try:
-                        await stream.fail(message)
+                        await stream.fail(message, exc)
 
                     except Exception:
                         logger.exception(

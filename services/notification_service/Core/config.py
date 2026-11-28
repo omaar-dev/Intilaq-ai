@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     REDIS_URL: str
     REDIS_STREAM_NOTIFICATION: str
     REDIS_CONSUMER_GROUP_NOTIFICATION: str
+    REDIS_STREAM_NOTIFICATION_DLQ: str = "intilaq:event:notification:dlq"
+    REDIS_STREAM_NOTIFICATION_MAX_ATTEMPTS: int = 3
+    REDIS_STREAM_NOTIFICATION_RETRY_DELAY_SECONDS: int = 2
 
 
     # - - - Mongo ---- 

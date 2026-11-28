@@ -16,6 +16,7 @@ class EventEnvelope:
     request_id : Optional[str] = None
     traceparent: Optional[str] = None
     tracestate: Optional[str] = None
+    delivery_attempt: int = 1
 
 
 

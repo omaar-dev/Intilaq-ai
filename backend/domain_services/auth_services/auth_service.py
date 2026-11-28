@@ -4,6 +4,7 @@ from backend.domain_services.token_services.refresh_token_service import Refresh
 from fastapi import Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 from backend.utils.response_schemas import success_response, error_response
+from backend.core.config import settings
 from backend.utils.password_utils import  verify_password
 import jwt
 from opentelemetry import trace
@@ -58,7 +59,7 @@ class AuthService():
                 access_token,
                 httponly=True,
                 samesite="None",
-                max_age=9999999999999999999999,
+                max_age=settings.AUTH_COOKIE_MAX_AGE,
                 secure=True,
                 path="/",
             )
@@ -67,7 +68,7 @@ class AuthService():
                 refresh_token,
                 httponly=True,
                 samesite="None",
-                max_age=9999999999999999999999,
+                max_age=settings.AUTH_COOKIE_MAX_AGE,
                 secure=True,
                 path="/",
             )

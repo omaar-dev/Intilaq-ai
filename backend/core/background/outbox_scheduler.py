@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import time
 from typing import Any
 
 from opentelemetry import trace
@@ -17,6 +18,13 @@ from backend.core.contracts.publishers.whisper_event_publisher import (
 )
 from backend.data_access.mongo.event_outbox.event_outbox_repository import (
     EventOutboxRepository,
+)
+from backend.core.observability.metrics import (
+    record_outbox_batch,
+    record_outbox_publish_duration,
+    record_outbox_result,
+    record_outbox_retry,
+    record_outbox_state,
 )
 
 
@@ -43,6 +51,7 @@ class OutboxScheduler:
         }
 
         self._running = False
+        self._last_metrics_refresh = 0.0
 
     def _get_publisher(self, event_name: str) -> Any | None:
         for prefix, publisher in self.publishers.items():
@@ -106,6 +115,8 @@ class OutboxScheduler:
 
             raise
 
+        await self._refresh_metrics()
+
         # No business span for an empty batch.
         if not events:
             return
@@ -164,6 +175,8 @@ class OutboxScheduler:
                     )
                 )
 
+            record_outbox_batch(len(events), failed_count)
+
 
     async def _process_event(
         self,
@@ -174,6 +187,9 @@ class OutboxScheduler:
             "outbox.publish_event"
         ) as event_span:
             event_name = event_document.get("event_name", "unknown")
+            started = time.perf_counter()
+            if event_document.get("attempt_count", 0) > 0:
+                record_outbox_retry(event_name)
             event_span.set_attribute(
                 "outbox.event.name",
                 event_name,
@@ -219,6 +235,12 @@ class OutboxScheduler:
                         event_document["_id"],
                         "No publisher found",
                     )
+                    record_outbox_result(event_name, "failed")
+                    record_outbox_publish_duration(
+                        event_name,
+                        (time.perf_counter() - started) * 1000,
+                        "failed",
+                    )
 
                     return False
 
@@ -238,6 +260,12 @@ class OutboxScheduler:
                 logger.info(
                     "Outbox event published successfully: %s",
                     event.event_name,
+                )
+                record_outbox_result(event_name, "published")
+                record_outbox_publish_duration(
+                    event_name,
+                    (time.perf_counter() - started) * 1000,
+                    "published",
                 )
 
                 return True
@@ -266,8 +294,29 @@ class OutboxScheduler:
                     event_document["_id"],
                     str(exc),
                 )
+                record_outbox_result(event_name, "failed")
+                record_outbox_publish_duration(
+                    event_name,
+                    (time.perf_counter() - started) * 1000,
+                    "failed",
+                )
 
                 return False
+
+    async def _refresh_metrics(self) -> None:
+        now = time.monotonic()
+        if now - self._last_metrics_refresh < 10:
+            return
+        self._last_metrics_refresh = now
+        try:
+            state = await self.event_outbox_repo.get_metrics()
+            record_outbox_state(
+                pending=state["pending"],
+                oldest_age_seconds=state["oldest_age_seconds"],
+                retrying=state["retrying"],
+            )
+        except Exception:
+            logger.exception("Unable to refresh outbox metrics")
 
     async def stop(self) -> None:
         self._running = False

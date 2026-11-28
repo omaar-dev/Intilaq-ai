@@ -1,9 +1,9 @@
 {
   "meta": {
-    "displayName": "Intilaq.Ai",
+    "displayName": "Intilaq Ai",
     "version": "1.0.0",
-    "description": "Intilaq.Ai Architecture & API Map",
-    "generatedAt": "2026-07-30",
+    "description": "Intilaq Ai Architecture & API Map",
+    "generatedAt": "2026-11-28",
     "techStack": {
       "language": "Python",
       "framework": "FastAPI",
@@ -26,16 +26,25 @@
       "id": "mongodb",
       "name": "Mongodb",
       "type": "database",
-      "image": "mongo",
+      "image": "mongo:${MONGODB_VERSION}",
       "port": 27017,
       "description": "mongodb container",
+      "features": []
+    },
+    {
+      "id": "mongodb-init",
+      "name": "Mongodb Init",
+      "type": "database",
+      "image": "mongo:${MONGODB_VERSION}",
+      "port": null,
+      "description": "mongodb-init container",
       "features": []
     },
     {
       "id": "redis",
       "name": "Redis",
       "type": "cache",
-      "image": "redis",
+      "image": "redis:${REDIS_VERSION}",
       "port": 6379,
       "description": "redis container",
       "features": []
@@ -44,7 +53,7 @@
       "id": "postgres",
       "name": "Postgres",
       "type": "database",
-      "image": "postgres:16",
+      "image": "postgres:${POSTGRES_VERSION}",
       "port": 5432,
       "description": "postgres container",
       "features": []
@@ -71,7 +80,7 @@
       "id": "nginx",
       "name": "Nginx",
       "type": "proxy",
-      "image": "nginx",
+      "image": "nginx:${NGINX_VERSION}",
       "port": 8443,
       "description": "nginx container",
       "features": []
@@ -93,6 +102,60 @@
       "port": null,
       "description": "document_service container",
       "features": []
+    },
+    {
+      "id": "otel-collector",
+      "name": "Otel Collector",
+      "type": "app",
+      "image": "otel/opentelemetry-collector:${OTEL_COLLECTOR_VERSION}",
+      "port": 4317,
+      "description": "otel-collector container",
+      "features": []
+    },
+    {
+      "id": "tempo",
+      "name": "Tempo",
+      "type": "monitoring",
+      "image": "grafana/tempo:${TEMPO_VERSION}",
+      "port": 3200,
+      "description": "tempo container",
+      "features": []
+    },
+    {
+      "id": "grafana",
+      "name": "Grafana",
+      "type": "monitoring",
+      "image": "grafana/grafana:${GRAFANA_VERSION}",
+      "port": 3000,
+      "description": "grafana container",
+      "features": []
+    },
+    {
+      "id": "loki",
+      "name": "Loki",
+      "type": "monitoring",
+      "image": "grafana/loki:${LOKI_VERSION}",
+      "port": null,
+      "description": "loki container",
+      "features": []
+    },
+    {
+      "id": "docker-socket-proxy",
+      "name": "Docker Socket Proxy",
+      "type": "app",
+      "image": "tecnativa/docker-socket-proxy:${DOCKER_SOCKET_PROXY_VERSION}",
+      "port": null,
+      "description": "docker-socket-proxy container",
+      "features": []
+    },
+    {
+      "id": "alloy",
+      "name": "Alloy",
+      "type": "monitoring",
+      "image": "grafana/alloy:${ALLOY_VERSION}",
+      "port": null,
+      "description": "alloy container",
+      "features": []
     }
   ],
   "dockerDiagram": {
@@ -103,6 +166,12 @@
         "label": "mongodb:27017",
         "type": "database",
         "port": 27017
+      },
+      {
+        "id": "mongodb-init",
+        "label": "mongodb-init",
+        "type": "database",
+        "port": null
       },
       {
         "id": "redis",
@@ -145,9 +214,50 @@
         "label": "document_service",
         "type": "app",
         "port": null
+      },
+      {
+        "id": "otel-collector",
+        "label": "otel-collector:4317",
+        "type": "app",
+        "port": 4317
+      },
+      {
+        "id": "tempo",
+        "label": "tempo:3200",
+        "type": "monitoring",
+        "port": 3200
+      },
+      {
+        "id": "grafana",
+        "label": "grafana:3000",
+        "type": "monitoring",
+        "port": 3000
+      },
+      {
+        "id": "loki",
+        "label": "loki",
+        "type": "monitoring",
+        "port": null
+      },
+      {
+        "id": "docker-socket-proxy",
+        "label": "docker-socket-proxy",
+        "type": "app",
+        "port": null
+      },
+      {
+        "id": "alloy",
+        "label": "alloy",
+        "type": "monitoring",
+        "port": null
       }
     ],
     "edges": [
+      {
+        "from": "mongodb-init",
+        "to": "mongodb",
+        "label": ""
+      },
       {
         "from": "speech_to_text_service",
         "to": "mongodb",
@@ -207,6 +317,21 @@
         "from": "document_service",
         "to": "mongodb",
         "label": ""
+      },
+      {
+        "from": "grafana",
+        "to": "tempo",
+        "label": ""
+      },
+      {
+        "from": "alloy",
+        "to": "docker-socket-proxy",
+        "label": ""
+      },
+      {
+        "from": "alloy",
+        "to": "loki",
+        "label": ""
       }
     ]
   },
@@ -245,6 +370,11 @@
             "type": "database"
           },
           {
+            "id": "mongodb-init",
+            "label": "Mongodb Init",
+            "type": "database"
+          },
+          {
             "id": "redis",
             "label": "Redis :6379",
             "type": "cache"
@@ -270,6 +400,11 @@
       },
       {
         "from": "api_server",
+        "to": "mongodb-init",
+        "label": "Query"
+      },
+      {
+        "from": "api_server",
         "to": "redis",
         "label": "Cache / PubSub"
       },
@@ -281,7 +416,7 @@
     ]
   },
   "swaggerSchemas": {
-    "matchStatus": "Verified Parity (68/68 Endpoints)",
+    "matchStatus": "Verified Parity (67/67 Endpoints)",
     "openapi": "3.0.0",
     "servedAt": "/api/docs",
     "securityScheme": "bearerAuth (JWT Bearer Token)",
@@ -291,7 +426,7 @@
         "description": "Local Development Server"
       },
       {
-        "url": "https://api.intilaq.ai.com",
+        "url": "https://api.intilaq-ai.com",
         "description": "Production"
       }
     ],
@@ -823,7 +958,7 @@
         },
         {
           "method": "PUT",
-          "path": "/api/hr/interview/{interview_token}/questions/{index}",
+          "path": "/api/hr/interview/{interview_token}/questions/{question_id}",
           "auth": true,
           "permission": null,
           "description": "Put routes hr \u2014 questions"
@@ -858,6 +993,13 @@
         },
         {
           "method": "GET",
+          "path": "/api/hr/questions/basic/{interview_token}/",
+          "auth": true,
+          "permission": null,
+          "description": "Get routes hr \u2014 basic"
+        },
+        {
+          "method": "GET",
           "path": "/api/hr/dashboard",
           "auth": true,
           "permission": null,
@@ -869,13 +1011,6 @@
           "auth": true,
           "permission": null,
           "description": "Get routes hr \u2014 participants"
-        },
-        {
-          "method": "GET",
-          "path": "/api/hr/questions/basic/{interview_token}/",
-          "auth": true,
-          "permission": null,
-          "description": "Get routes hr \u2014 basic"
         }
       ]
     },
@@ -883,7 +1018,7 @@
       "id": "routes_hr_client",
       "name": "Routes Hr Client",
       "basePath": "/api/routes-hr-client",
-      "description": "Routes Hr Client API \u2014 4 endpoint(s)",
+      "description": "Routes Hr Client API \u2014 3 endpoint(s)",
       "color": "#22c55e",
       "icon": "\ud83d\udcc1",
       "files": [
@@ -900,17 +1035,10 @@
         },
         {
           "method": "POST",
-          "path": "/api/hr/interview/{interview_token}/question/{index}/answer",
+          "path": "/api/hr/interviews/{interview_token}/question/{question_id}/answer",
           "auth": true,
           "permission": null,
           "description": "Post routes hr client \u2014 answer"
-        },
-        {
-          "method": "POST",
-          "path": "/upload",
-          "auth": true,
-          "permission": null,
-          "description": "Create routes hr client"
         },
         {
           "method": "GET",
@@ -996,7 +1124,7 @@
       "name": "Main",
       "basePath": "/api/main",
       "description": "Main API \u2014 1 endpoint(s)",
-      "color": "#ec4899",
+      "color": "#10b981",
       "icon": "\ud83d\udcc1",
       "files": [
         "main.py"
@@ -1082,17 +1210,17 @@
         ]
       },
       {
-        "name": "performance_logging",
-        "file": "backend/core/middlewares/performance_logging.py",
-        "description": "HTTP Middleware component (performance_logging.py)",
+        "name": "db_transaction",
+        "file": "backend/core/middlewares/db_transaction.py",
+        "description": "HTTP Middleware component (db_transaction.py)",
         "guards": [
           "Request Pipeline"
         ]
       },
       {
-        "name": "db_transaction",
-        "file": "backend/core/middlewares/db_transaction.py",
-        "description": "HTTP Middleware component (db_transaction.py)",
+        "name": "request_logging",
+        "file": "backend/core/middlewares/request_logging.py",
+        "description": "HTTP Middleware component (request_logging.py)",
         "guards": [
           "Request Pipeline"
         ]
@@ -1164,19 +1292,19 @@
         ]
       },
       {
-        "name": "hr_summary_service",
-        "file": "backend/domain_services/hr_services/hr_summary_service.py",
-        "description": "Data service / Model repository (hr_summary_service.py)",
+        "name": "hr_interview_dashboard_service",
+        "file": "backend/domain_services/hr_services/hr_interview_dashboard_service.py",
+        "description": "Data service / Model repository (hr_interview_dashboard_service.py)",
         "exports": [
-          "hr_summary_service"
+          "hr_interview_dashboard_service"
         ]
       },
       {
-        "name": "hr_interview_evaluation_service",
-        "file": "backend/domain_services/hr_services/home/hr_interview_evaluation_service.py",
-        "description": "Data service / Model repository (hr_interview_evaluation_service.py)",
+        "name": "hr_interview_review_service",
+        "file": "backend/domain_services/hr_services/home/hr_interview_review_service.py",
+        "description": "Data service / Model repository (hr_interview_review_service.py)",
         "exports": [
-          "hr_interview_evaluation_service"
+          "hr_interview_review_service"
         ]
       },
       {
@@ -2061,7 +2189,7 @@
       "endpoints": [
         {
           "method": "PUT",
-          "path": "/api/routes-hr/api/hr/interview/{interview_token}/questions/{index}"
+          "path": "/api/routes-hr/api/hr/interview/{interview_token}/questions/{question_id}"
         }
       ],
       "sql": "UPDATE \"routes_hrs\" SET questions = $1, updated_at = NOW() WHERE id = $2 RETURNING *;"
@@ -2135,6 +2263,23 @@
       "sql": "UPDATE \"routes_hrs\" SET review_status = $1, updated_at = NOW() WHERE id = $2 RETURNING *;"
     },
     {
+      "label": "Find Routes Hr by ID",
+      "module": "Routes Hr",
+      "function": "getRoutes HrById",
+      "purpose": "Fetch single Routes Hr record by unique ID",
+      "file": "routes_hr.py",
+      "tables": [
+        "basic"
+      ],
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/routes-hr/api/hr/questions/basic/{interview_token}/"
+        }
+      ],
+      "sql": "SELECT * FROM \"routes_hrs\" WHERE id = $1 LIMIT 1;"
+    },
+    {
       "label": "Get Routes Hr Dashboard",
       "module": "Routes Hr",
       "function": "getRoutes HrDashboard",
@@ -2169,23 +2314,6 @@
       "sql": "SELECT * FROM \"routes_hrs\" WHERE id = $1 LIMIT 1;"
     },
     {
-      "label": "Find Routes Hr by ID",
-      "module": "Routes Hr",
-      "function": "getRoutes HrById",
-      "purpose": "Fetch single Routes Hr record by unique ID",
-      "file": "routes_hr.py",
-      "tables": [
-        "basic"
-      ],
-      "endpoints": [
-        {
-          "method": "GET",
-          "path": "/api/routes-hr/api/hr/questions/basic/{interview_token}/"
-        }
-      ],
-      "sql": "SELECT * FROM \"routes_hrs\" WHERE id = $1 LIMIT 1;"
-    },
-    {
       "label": "Create Routes Hr Client Login",
       "module": "Routes Hr Client",
       "function": "createRoutes Hr ClientLogin",
@@ -2214,27 +2342,10 @@
       "endpoints": [
         {
           "method": "POST",
-          "path": "/api/routes-hr-client/api/hr/interview/{interview_token}/question/{index}/answer"
+          "path": "/api/routes-hr-client/api/hr/interviews/{interview_token}/question/{question_id}/answer"
         }
       ],
       "sql": "INSERT INTO \"answer\" (routes_hr_client_id, created_at) VALUES ($1, NOW()) RETURNING *;"
-    },
-    {
-      "label": "Create Routes Hr Client Upload",
-      "module": "Routes Hr Client",
-      "function": "createRoutes Hr ClientUpload",
-      "purpose": "Insert new upload record linked to Routes Hr Client",
-      "file": "routes_hr_client.py",
-      "tables": [
-        "upload"
-      ],
-      "endpoints": [
-        {
-          "method": "POST",
-          "path": "/api/routes-hr-client/upload"
-        }
-      ],
-      "sql": "INSERT INTO \"upload\" (routes_hr_client_id, created_at) VALUES ($1, NOW()) RETURNING *;"
     },
     {
       "label": "Find Routes Hr Client by ID",

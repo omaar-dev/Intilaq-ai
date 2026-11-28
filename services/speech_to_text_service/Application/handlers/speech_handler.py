@@ -4,6 +4,7 @@ from opentelemetry.trace import Status, StatusCode
 
 from Core.base_service import TraceableService
 from Core.logging.logger import get_logger
+from observability.metrics import record_idempotency_check
 
 from dtos.transcription_context import TranscriptionContext
 
@@ -123,6 +124,10 @@ class SpeechHandler(TraceableService):
                         "event.already_processed",
                         already_processed,
                     )
+                    record_idempotency_check(
+                        "processed_events",
+                        "hit" if already_processed else "miss",
+                    )
 
                 if already_processed:
 
@@ -171,9 +176,13 @@ class SpeechHandler(TraceableService):
                     "speech.handler.mark_processed"
                 ):
 
-                    await self.processed_repo.mark_processed(
+                    marked = await self.processed_repo.mark_processed(
                         idempotency_key=event.idempotency_key,
                         consumer_name=self.consumer_name,
+                    )
+                    record_idempotency_check(
+                        "processed_events",
+                        "completed" if marked else "conflict",
                     )
 
                 logger.info(

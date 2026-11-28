@@ -1,0 +1,2 @@
+# PostgreSQL exporter uses environment-based credentials in Compose.
+{}

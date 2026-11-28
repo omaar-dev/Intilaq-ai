@@ -36,6 +36,7 @@ from observability.tracing import initialize_tracing
 from observability.instrumentation.redis import instrument_redis
 from observability.instrumentation.mongodb import instrument_mongodb
 from observability.instrumentation.httpx import instrument_httpx
+from observability.metrics import initialize_metrics
 
 
 
@@ -44,6 +45,7 @@ async def bootstrap():
     configure_logging(service_name=settings.SERVICE_NAME)
 
     initialize_tracing()
+    initialize_metrics()
     instrument_redis()
     instrument_httpx()
     instrument_mongodb()   

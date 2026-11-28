@@ -1,42 +1,51 @@
 
-logging {
-  level  = "info"
-  format = "logfmt"
-}
-
-// Discover containers through the Docker API.
 discovery.docker "intilaq" {
-  host = "unix:///var/run/docker.sock"
+    host = "tcp://docker-socket-proxy:2375"
 }
 
-// Collect only the containers that already belong
-// to the current Intilaq AI stack.
-discovery.relabel "intilaq_logs" {
-  targets = []
+discovery.relabel "intilaq" {
+    targets = discovery.docker.intilaq.targets
 
-  rule {
-    source_labels = ["__meta_docker_container_name"]
-    regex         = "/(fastapi-container|nginx-container|stt-container|notification-container|document-container|mongodb-container|redis-container|postgres-container|otel-collector|tempo-container|grafana-container)"
-    action        = "keep"
-  }
+    // Keep only containers belonging to Intilaq AI Compose project.
+    rule {
+        source_labels = [
+            "__meta_docker_container_label_com_docker_compose_project",
+        ]
+        regex  = "intilaq-ai"
+        action = "keep"
+    }
 
-  rule {
-    source_labels = ["__meta_docker_container_name"]
-    regex         = "/(.*)"
-    target_label  = "container"
-  }
+    // Extract Docker Compose service name.
+    rule {
+        source_labels = [
+            "__meta_docker_container_label_com_docker_compose_service",
+        ]
+        target_label = "service_name"
+    }
+
+    // Extract Docker container name and remove the leading slash.
+    rule {
+        source_labels = ["__meta_docker_container_name"]
+        regex         = "/(.*)"
+        target_label  = "container_name"
+        replacement   = "$1"
+    }
 }
 
 loki.source.docker "intilaq" {
-  host          = "unix:///var/run/docker.sock"
-  targets       = discovery.docker.intilaq.targets
-  labels        = { env = "development" }
-  relabel_rules = discovery.relabel.intilaq_logs.rules
-  forward_to    = [loki.write.local.receiver]
+    host       = "tcp://docker-socket-proxy:2375"
+    targets    = discovery.relabel.intilaq.output
+    forward_to = [loki.write.local.receiver]
+
+    labels = {
+        job         = "docker",
+        environment = "development",
+        project     = "intilaq-ai",
+    }
 }
 
 loki.write "local" {
-  endpoint {
-    url = "http://loki:3100/loki/api/v1/push"
-  }
+    endpoint {
+        url = "http://loki:3100/loki/api/v1/push"
+    }
 }

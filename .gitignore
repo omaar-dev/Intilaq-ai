@@ -1,35 +1,30 @@
-env
-services/__pycache__/
-utils/__pycache__/
-migrations/versions/__pycache__
-app/__pycache__
-migrations/__pycache__
-migrations/README
-migrations/script.py.mako
-utils/__pycache__
-app/.DS_Store
-.DS_Store
-migrations/.DS_Store
-app/services/__pycache__/
-app/utils/__pycache__
-app/api/__pycache__
-test.py
-app/reset_db.py
-certs
-scripts
+.venv/
 __pycache__/
-*.pyc
-# Ignore all __init__.py files
-**/__init__.py
-
-# BUT DO NOT ignore this one specific file
-
-!app/api/cv_api/__init__.py
-!app/api/home_api/__init__.py
-!app/api/interview_api/__init__.py
-!app/api/auth_api/auth/__init__.py
-!app/api/auth_api/auth_hr/__init__.py
-logs/*.log
-**/.env
-**/env.py
+*.py[cod]
+.DS_Store
 .idea/
+
+# Python package markers are intentionally ignored in this repository.
+**/__init__.py
+**/env.py
+migrations/script.py.mako
+
+# Local configuration and secrets
+.env
+**/.env
+mongodb/keyfile
+certs/
+
+# Runtime output
+logs/
+*.log
+
+# Build and tool output
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/

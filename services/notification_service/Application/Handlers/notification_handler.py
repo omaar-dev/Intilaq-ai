@@ -3,6 +3,7 @@ from opentelemetry.trace import Status, StatusCode
 
 from Core.logging.logger import get_logger
 from Core.base_service import TraceableService
+from observability.metrics import record_idempotency_check
 
 
 logger = get_logger(__name__)
@@ -69,6 +70,10 @@ class NotificationHandler (TraceableService):
                         consumer_name=self.consumer_name,
                     )
                 )
+                record_idempotency_check(
+                    "processed_events",
+                    "hit" if already_processed else "miss",
+                )
 
                 if already_processed:
                     span.set_attribute(
@@ -86,9 +91,13 @@ class NotificationHandler (TraceableService):
 
                 stage = "mark_processed"
 
-                await self.processed_repo.mark_processed(
+                marked = await self.processed_repo.mark_processed(
                     idempotency_key=idempotency_key,
                     consumer_name=self.consumer_name,
+                )
+                record_idempotency_check(
+                    "processed_events",
+                    "completed" if marked else "conflict",
                 )
 
                 span.set_attribute(

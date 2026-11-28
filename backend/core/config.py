@@ -8,7 +8,6 @@ class Settings(BaseSettings):
     MONGO_INITDB_ROOT_PASSWORD: str
     # Redis Configuration
     REDIS_URL: str
-    
     # PostgreSQL Configuration
     POSTGRES_USER: str
     POSTGRES_PASSWORD: str
@@ -28,6 +27,9 @@ class Settings(BaseSettings):
     SECRET_KEY: str
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
+    FRONTEND_ORIGINS: str = "http://13.13.9.7:5500"
+    AUTH_COOKIE_MAX_AGE: int = 9999999999999999999999
+    HR_AUTH_COOKIE_MAX_AGE: int = 999999999999999999
     
     # Whisper Microservice
     WHISPER_SERVICE_URL: str
@@ -43,12 +45,15 @@ class Settings(BaseSettings):
 
     
     # mentoring settings
-    SERVICE_NAME : str 
-    OTEL_EXPORTER_OTLP_ENDPOINT : str 
-    SERVICE_VERSION : str 
-    ENVIRONMENT : str 
-    GRAFANA_ADMIN_USER: str 
-    GRAFANA_ADMIN_PASSWORD: str 
+    SERVICE_NAME : str
+    OTEL_EXPORTER_OTLP_ENDPOINT : str
+    OTEL_EXPORTER_OTLP_INSECURE: bool = True
+    OTEL_BSP_SCHEDULE_DELAY: int = 5000
+    OTEL_BSP_EXPORT_TIMEOUT: int = 30000
+    SERVICE_VERSION : str
+    ENVIRONMENT : str
+    GRAFANA_ADMIN_USER: str
+    GRAFANA_ADMIN_PASSWORD: str
 
       # -- REDIS STREAMS (from your .env)
     REDIS_STREAM_AI: str = "intilaq:event:whisper"
@@ -68,6 +73,21 @@ class Settings(BaseSettings):
     task_max_attempts: int = 5
     task_retention_days: int = 90
 
+    # ------------------ Database ------------------
+    MONGODB_VERSION: str
+    REDIS_VERSION: str
+    POSTGRES_VERSION: str
+
+    # ------------------ Web Server ------------------
+    NGINX_VERSION: str
+
+    # ------------------ Observability ------------------
+    OTEL_COLLECTOR_VERSION: str
+    TEMPO_VERSION: str
+    GRAFANA_VERSION: str
+    LOKI_VERSION: str
+    ALLOY_VERSION: str
+    DOCKER_SOCKET_PROXY_VERSION: str
 
     
     class Config:

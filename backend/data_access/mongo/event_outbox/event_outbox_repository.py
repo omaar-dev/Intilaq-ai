@@ -70,6 +70,40 @@ class EventOutboxRepository:
             )
 
             return await cursor.to_list(length=limit)
+
+    async def get_metrics(self) -> Dict[str, Any]:
+        now = datetime.now(timezone.utc)
+        pending_filter = {
+            "status": "pending",
+            "scheduled_at": {"$lte": now},
+        }
+        pending = await self.collection.count_documents(pending_filter)
+        retrying = await self.collection.count_documents(
+            {
+                **pending_filter,
+                "attempt_count": {"$gt": 0},
+            }
+        )
+        oldest = await self.collection.find_one(
+            pending_filter,
+            sort=[("created_at", 1)],
+            projection={"created_at": 1},
+        )
+        oldest_age_seconds = 0.0
+        if oldest and oldest.get("created_at"):
+            created_at = oldest["created_at"]
+            if created_at.tzinfo is None:
+                created_at = created_at.replace(tzinfo=timezone.utc)
+            oldest_age_seconds = max(
+                0.0,
+                (now - created_at).total_seconds(),
+            )
+
+        return {
+            "pending": pending,
+            "retrying": retrying,
+            "oldest_age_seconds": oldest_age_seconds,
+        }
     
 
 

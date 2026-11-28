@@ -1,6 +1,6 @@
 services:
   mongodb:
-    image: mongo
+    image: mongo:${MONGODB_VERSION}
     container_name: mongodb-container
     command: ["mongod", "--replSet", "rs0", "--bind_ip_all" ,"--keyFile", "/etc/mongodb-keyfile"]
     networks:
@@ -14,7 +14,7 @@ services:
       - ./mongodb/keyfile:/etc/mongodb-keyfile:ro
 
   mongodb-init:
-    image: mongo
+    image: mongo:${MONGODB_VERSION}
     container_name: mongodb-init-container
     depends_on:
       - mongodb
@@ -28,7 +28,7 @@ services:
     restart: "no"
 
   redis:
-    image: redis
+    image: redis:${REDIS_VERSION}
     container_name: redis-container
     networks:
       - my_network
@@ -38,7 +38,7 @@ services:
       - redis_data:/data
 
   postgres:
-    image: postgres:16
+    image: postgres:${POSTGRES_VERSION}
     container_name: postgres-container
     networks:
       - my_network
@@ -48,6 +48,51 @@ services:
       - .env
     volumes:
       - postgres_data:/var/lib/postgresql/data
+
+  redis-exporter:
+    image: oliver006/redis_exporter:latest
+    container_name: redis-exporter-container
+    environment:
+      REDIS_ADDR: redis://redis:6379
+    networks:
+      - my_network
+    depends_on:
+      - redis
+    expose:
+      - "9121"
+    restart: unless-stopped
+
+  postgres-exporter:
+    image: quay.io/prometheuscommunity/postgres-exporter:latest
+    container_name: postgres-exporter-container
+    environment:
+      DATA_SOURCE_USER: ${POSTGRES_USER}
+      DATA_SOURCE_PASS: ${POSTGRES_PASSWORD}
+    command:
+      - --config.file=/etc/postgres_exporter/postgres_exporter.yml
+      - --datasource.uri=postgres:5432/${POSTGRES_DB}?sslmode=disable
+    volumes:
+      - ./backend/core/observability/postgres/postgres_exporter.yml:/etc/postgres_exporter/postgres_exporter.yml:ro
+    networks:
+      - my_network
+    depends_on:
+      - postgres
+    expose:
+      - "9187"
+    restart: unless-stopped
+
+  mongodb-exporter:
+    image: percona/mongodb_exporter:0.55.0
+    container_name: mongodb-exporter-container
+    environment:
+      MONGODB_URI: ${MONGO_URI}
+    networks:
+      - my_network
+    depends_on:
+      - mongodb
+    expose:
+      - "9216"
+    restart: unless-stopped
 
   speech_to_text_service:
     image: intilaqai-stt-service
@@ -77,9 +122,8 @@ services:
     container_name: fastapi-container
     networks:
       - my_network
-    ports:
-      - "8000:8000"
-      - "5678:5678"
+    expose:
+      - "8000"
     env_file:
       - .env
     depends_on:
@@ -93,7 +137,7 @@ services:
     command: ["uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8000","--no-access-log"]
 
   nginx:
-    image: nginx
+    image: nginx:${NGINX_VERSION}
     container_name: nginx-container
     restart: always
     depends_on:
@@ -141,7 +185,7 @@ services:
   #   # ------------------ Observability services ------------------
 
   otel-collector:
-    image: otel/opentelemetry-collector:0.158.0
+    image: otel/opentelemetry-collector-contrib:${OTEL_COLLECTOR_VERSION}
     container_name: otel-collector
     command:
       - "--config=/etc/otelcol/config.yaml"
@@ -152,11 +196,31 @@ services:
     ports:
       - "4317:4317"
       - "4318:4318"
+    expose:
+      - "9464"
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:${PROMETHEUS_VERSION:-latest}
+    container_name: prometheus-container
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --web.enable-lifecycle
+    volumes:
+      - ./backend/core/observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    networks:
+      - my_network
+    depends_on:
+      - otel-collector
+    ports:
+      - "127.0.0.1:9090:9090"
     restart: unless-stopped
 
 
   tempo:
-    image: grafana/tempo:latest
+    image: grafana/tempo:${TEMPO_VERSION}
     container_name: tempo-container
 
     command: ["-config.file=/etc/tempo/tempo.yaml"]
@@ -176,7 +240,7 @@ services:
 
 
   grafana:
-    image: grafana/grafana:latest
+    image: grafana/grafana:${GRAFANA_VERSION}
     container_name: grafana-container
 
     networks:
@@ -184,6 +248,7 @@ services:
 
     depends_on:
       - tempo
+      - prometheus
 
     ports:
       - "3000:3000"
@@ -194,8 +259,77 @@ services:
 
     volumes:
       - grafana_data:/var/lib/grafana
+      - ./backend/core/observability/grafana/provisioning:/etc/grafana/provisioning:ro
 
     restart: unless-stopped
+
+  loki:
+    image: grafana/loki:${LOKI_VERSION}
+    container_name: loki-container
+
+    command:
+      - -config.file=/etc/loki/loki-config.yaml
+
+    volumes:
+      - ./backend/core/observability/loki/loki-config.yaml:/etc/loki/loki-config.yaml:ro
+      - loki_data:/loki
+
+    ports:
+      - "127.0.0.1:3100:3100"
+
+    networks:
+      - my_network
+
+    restart: unless-stopped
+
+  docker-socket-proxy:
+    image: tecnativa/docker-socket-proxy:${DOCKER_SOCKET_PROXY_VERSION}
+    container_name: intilaqai-docker-socket-proxy
+    restart: unless-stopped
+
+    user: "99:0"
+
+    environment:
+      CONTAINERS: "1"
+      EVENTS: "1"
+      INFO: "1"
+      PING: "1"
+      NETWORKS: "1"
+      POST: "0"
+
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./backend/core/observability/docker-socket-proxy/haproxy.cfg.template:/usr/local/etc/haproxy/haproxy.cfg.template:ro
+
+    networks:
+      - my_network
+
+  alloy:
+    image: grafana/alloy:${ALLOY_VERSION}
+    container_name: alloy-container
+    restart: unless-stopped
+
+    command:
+      - run
+      - --server.http.listen-addr=0.0.0.0:12345
+      - --storage.path=/var/lib/alloy/data
+      - /etc/alloy/config.alloy
+
+    volumes:
+      - ./backend/core/observability/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - alloy_data:/var/lib/alloy/data
+
+    ports:
+      - "127.0.0.1:12345:12345"
+
+    depends_on:
+      docker-socket-proxy:
+        condition: service_started
+      loki:
+        condition: service_started
+
+    networks:
+      - my_network
 
 networks:
   my_network:
@@ -221,4 +355,10 @@ volumes:
 
   tempo_data:
     name: intilaqai_tempo_data
+
+  loki_data:
+    name: intilaqai_loki_data
+
+  alloy_data:
+    name: intilaqai_alloy_data
 

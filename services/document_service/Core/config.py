@@ -8,6 +8,9 @@ class Settings(BaseSettings):
     REDIS_URL: str
     REDIS_STREAM_DOCUMENT: str
     REDIS_CONSUMER_GROUP_DOCUMENT: str
+    REDIS_STREAM_DOCUMENT_DLQ: str = "intilaq:event:document:dlq"
+    REDIS_STREAM_DOCUMENT_MAX_ATTEMPTS: int = 3
+    REDIS_STREAM_DOCUMENT_RETRY_DELAY_SECONDS: int = 2
     SERVICE_NAME: str 
 
     MONGO_URI: str
