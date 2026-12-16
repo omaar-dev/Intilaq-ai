@@ -167,8 +167,10 @@ jobs:
           # throwaway one here, every run, exactly like .env.test's
           # throwaway values -- it only needs to exist and be 600, its
           # content is never reused across runs.
-          openssl rand -base64 756 > mongodb/keyfile
+          openssl rand -base64 756 | tr -d '\n' > mongodb/keyfile
           chmod 600 mongodb/keyfile
+          sync
+          echo "keyfile byte count: $(wc -c < mongodb/keyfile)"
           docker compose -f docker-compose.test.yml up -d
 
       - name: Wait for all test-stack services to become reachable
@@ -299,8 +301,10 @@ jobs:
           # See the identical comment in integration-tests above:
           # mongodb/keyfile is gitignored (it's a secret) and so never
           # exists in CI; generate a fresh throwaway one every run.
-          openssl rand -base64 756 > mongodb/keyfile
+          openssl rand -base64 756 | tr -d '\n' > mongodb/keyfile
           chmod 600 mongodb/keyfile
+          sync
+          echo "keyfile byte count: $(wc -c < mongodb/keyfile)"
           docker compose -f docker-compose.test.yml up -d
 
       - name: Wait for all test-stack services to become reachable
