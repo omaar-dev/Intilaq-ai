@@ -194,10 +194,20 @@ jobs:
           # mongodb/init-replica-set.sh, which only exits once a
           # PRIMARY is confirmed), giving a real, not assumed, signal.
           echo "Waiting for mongodb-test-init-container to finish configuring the replica set..."
-          mongo_init_exit_code=$(docker wait mongodb-test-init-container)
+          # `docker wait` alone has no timeout -- if the replica set
+          # never reaches PRIMARY (init-replica-set.sh's own wait loop
+          # is unbounded too) this would hang the job indefinitely
+          # instead of failing with a diagnosable error.
+          if ! mongo_init_exit_code=$(timeout 120 docker wait mongodb-test-init-container); then
+            echo "mongodb-test-init-container did not exit within 120s:"
+            docker logs mongodb-test-init-container
+            docker logs mongodb-test-container
+            exit 1
+          fi
           if [ "$mongo_init_exit_code" != "0" ]; then
             echo "mongodb-test-init-container exited with $mongo_init_exit_code:"
             docker logs mongodb-test-init-container
+            docker logs mongodb-test-container
             exit 1
           fi
           echo "Mongo replica set ready."
@@ -291,10 +301,16 @@ jobs:
           # integration-tests above. `docker wait` blocks until
           # mongodb-test-init-container actually exits.
           echo "Waiting for mongodb-test-init-container to finish configuring the replica set..."
-          mongo_init_exit_code=$(docker wait mongodb-test-init-container)
+          if ! mongo_init_exit_code=$(timeout 120 docker wait mongodb-test-init-container); then
+            echo "mongodb-test-init-container did not exit within 120s:"
+            docker logs mongodb-test-init-container
+            docker logs mongodb-test-container
+            exit 1
+          fi
           if [ "$mongo_init_exit_code" != "0" ]; then
             echo "mongodb-test-init-container exited with $mongo_init_exit_code:"
             docker logs mongodb-test-init-container
+            docker logs mongodb-test-container
             exit 1
           fi
           echo "Mongo replica set ready."
