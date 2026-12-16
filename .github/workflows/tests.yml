@@ -156,15 +156,18 @@ jobs:
 
       - name: Start the dedicated test stack (Postgres/Mongo/Redis)
         run: |
-          # Git only tracks the executable bit, not exact file modes,
-          # so a fresh checkout gives this file whatever the default is
-          # (644) regardless of what it's chmod'd to on a dev machine.
-          # mongod's --keyFile flag refuses to start at all unless the
-          # key file is 600 or stricter ("permissions ... are too
-          # open"), which crash-looped mongodb-test-container silently
-          # on every previous CI run -- masked because the old
-          # readiness check only probed the TCP port, which Docker's
-          # proxy still answers for a container stuck restarting.
+          # mongodb/keyfile is correctly .gitignore'd (it's a secret
+          # shared-cluster-auth key) and so never exists in a fresh CI
+          # checkout. With no file there, Docker's bind mount silently
+          # auto-creates an empty DIRECTORY at that host path instead
+          # of failing -- which is what made mongod reject it as
+          # "permissions ... too open" on every previous run (and why
+          # a bare chmod fails with "No such file" once there's truly
+          # nothing there yet, as just proven). Generate a fresh
+          # throwaway one here, every run, exactly like .env.test's
+          # throwaway values -- it only needs to exist and be 600, its
+          # content is never reused across runs.
+          openssl rand -base64 756 > mongodb/keyfile
           chmod 600 mongodb/keyfile
           docker compose -f docker-compose.test.yml up -d
 
@@ -294,9 +297,9 @@ jobs:
       - name: Start the dedicated test stack (Postgres/Mongo/Redis)
         run: |
           # See the identical comment in integration-tests above:
-          # mongod refuses to start with --keyFile unless the key file
-          # is 600 or stricter, and a fresh git checkout doesn't
-          # preserve that.
+          # mongodb/keyfile is gitignored (it's a secret) and so never
+          # exists in CI; generate a fresh throwaway one every run.
+          openssl rand -base64 756 > mongodb/keyfile
           chmod 600 mongodb/keyfile
           docker compose -f docker-compose.test.yml up -d
 
