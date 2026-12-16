@@ -4,8 +4,20 @@ __pycache__/
 .DS_Store
 .idea/
 
-# Python package markers are intentionally ignored in this repository.
+# Python package markers are intentionally ignored in this repository --
+# but a handful of __init__.py files carry real application logic (not
+# just empty markers: router-aggregation lists imported by app_factory.py,
+# a logging helper) and must stay tracked, or a fresh clone's app fails
+# with ImportError at runtime (confirmed via a clean CI checkout).
 **/__init__.py
+!backend/api/__init__.py
+!backend/api/cv_api/__init__.py
+!backend/api/home_api/__init__.py
+!backend/api/interview_api/__init__.py
+!backend/api/hr_interview_api/__init__.py
+!backend/api/auth_api/auth/__init__.py
+!backend/api/auth_api/auth_hr/__init__.py
+!backend/core/logging/__init__.py
 
 # Local configuration and secrets
 .env
