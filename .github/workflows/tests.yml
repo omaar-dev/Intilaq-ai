@@ -171,15 +171,20 @@ jobs:
           chmod 600 mongodb/keyfile
           sync
           echo "keyfile byte count: $(wc -c < mongodb/keyfile)"
+          echo "=== isolated bind-mount check (same syntax Compose uses) ==="
+          docker run --rm -v "$(pwd)/mongodb/keyfile:/etc/mongodb-keyfile:ro" \
+            mongo:${MONGODB_VERSION:-8} \
+            bash -c "ls -la /etc/mongodb-keyfile; stat /etc/mongodb-keyfile; wc -c /etc/mongodb-keyfile" || true
           docker compose -f docker-compose.test.yml up -d
           sleep 3
-          echo "=== keyfile as seen inside mongodb-test-container ==="
-          docker exec mongodb-test-container ls -la /etc/mongodb-keyfile || true
-          docker exec mongodb-test-container stat /etc/mongodb-keyfile || true
-          docker exec mongodb-test-container wc -c /etc/mongodb-keyfile || true
-          docker exec mongodb-test-container head -c 20 /etc/mongodb-keyfile 2>/dev/null | od -c | head -3 || true
           echo "=== mongodb-test-container status ==="
           docker inspect mongodb-test-container --format '{{.State.Status}} (restarts: {{.RestartCount}})' || true
+          docker cp mongodb-test-container:/etc/mongodb-keyfile /tmp/extracted-keyfile 2>&1 || true
+          if [ -f /tmp/extracted-keyfile ]; then
+            echo "=== keyfile extracted from the (possibly stopped) container ==="
+            ls -la /tmp/extracted-keyfile
+            wc -c /tmp/extracted-keyfile
+          fi
 
       - name: Wait for all test-stack services to become reachable
         run: |
@@ -313,15 +318,20 @@ jobs:
           chmod 600 mongodb/keyfile
           sync
           echo "keyfile byte count: $(wc -c < mongodb/keyfile)"
+          echo "=== isolated bind-mount check (same syntax Compose uses) ==="
+          docker run --rm -v "$(pwd)/mongodb/keyfile:/etc/mongodb-keyfile:ro" \
+            mongo:${MONGODB_VERSION:-8} \
+            bash -c "ls -la /etc/mongodb-keyfile; stat /etc/mongodb-keyfile; wc -c /etc/mongodb-keyfile" || true
           docker compose -f docker-compose.test.yml up -d
           sleep 3
-          echo "=== keyfile as seen inside mongodb-test-container ==="
-          docker exec mongodb-test-container ls -la /etc/mongodb-keyfile || true
-          docker exec mongodb-test-container stat /etc/mongodb-keyfile || true
-          docker exec mongodb-test-container wc -c /etc/mongodb-keyfile || true
-          docker exec mongodb-test-container head -c 20 /etc/mongodb-keyfile 2>/dev/null | od -c | head -3 || true
           echo "=== mongodb-test-container status ==="
           docker inspect mongodb-test-container --format '{{.State.Status}} (restarts: {{.RestartCount}})' || true
+          docker cp mongodb-test-container:/etc/mongodb-keyfile /tmp/extracted-keyfile 2>&1 || true
+          if [ -f /tmp/extracted-keyfile ]; then
+            echo "=== keyfile extracted from the (possibly stopped) container ==="
+            ls -la /tmp/extracted-keyfile
+            wc -c /tmp/extracted-keyfile
+          fi
 
       - name: Wait for all test-stack services to become reachable
         run: |
