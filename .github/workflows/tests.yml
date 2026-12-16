@@ -182,6 +182,25 @@ jobs:
             echo "Waiting for Postgres to accept connections... (attempt $i)"
             sleep 2
           done
+          # Mongo accepting TCP connections != the replica set (rs0) it
+          # needs being ready -- mongod binds its port immediately on
+          # startup regardless of replication state, while rs.initiate()
+          # + electing a PRIMARY happens separately, in parallel, inside
+          # the one-shot mongodb-test-init-container. Every Mongo client
+          # here connects with replicaSet=rs0, so tests that started
+          # before that container finished failed with "this node
+          # belongs to a set named 'None'". `docker wait` blocks until
+          # mongodb-test-init-container actually exits (see
+          # mongodb/init-replica-set.sh, which only exits once a
+          # PRIMARY is confirmed), giving a real, not assumed, signal.
+          echo "Waiting for mongodb-test-init-container to finish configuring the replica set..."
+          mongo_init_exit_code=$(docker wait mongodb-test-init-container)
+          if [ "$mongo_init_exit_code" != "0" ]; then
+            echo "mongodb-test-init-container exited with $mongo_init_exit_code:"
+            docker logs mongodb-test-init-container
+            exit 1
+          fi
+          echo "Mongo replica set ready."
 
       - name: Point the throwaway .env at the dedicated test stack
         # `python -m alembic upgrade head` below is a bare CLI
@@ -267,6 +286,18 @@ jobs:
             fi
             sleep 2
           done
+          # Mongo accepting TCP connections != the replica set (rs0) it
+          # needs being ready -- see the identical comment in
+          # integration-tests above. `docker wait` blocks until
+          # mongodb-test-init-container actually exits.
+          echo "Waiting for mongodb-test-init-container to finish configuring the replica set..."
+          mongo_init_exit_code=$(docker wait mongodb-test-init-container)
+          if [ "$mongo_init_exit_code" != "0" ]; then
+            echo "mongodb-test-init-container exited with $mongo_init_exit_code:"
+            docker logs mongodb-test-init-container
+            exit 1
+          fi
+          echo "Mongo replica set ready."
 
       # ---- document_service ----
       - name: Generate a throwaway .env for document_service
