@@ -155,16 +155,26 @@ jobs:
           EOF
 
       - name: Start the dedicated test stack (Postgres/Mongo/Redis)
-        run: docker compose -f docker-compose.test.yml up -d
+        run: |
+          # Git only tracks the executable bit, not exact file modes,
+          # so a fresh checkout gives this file whatever the default is
+          # (644) regardless of what it's chmod'd to on a dev machine.
+          # mongod's --keyFile flag refuses to start at all unless the
+          # key file is 600 or stricter ("permissions ... are too
+          # open"), which crash-looped mongodb-test-container silently
+          # on every previous CI run -- masked because the old
+          # readiness check only probed the TCP port, which Docker's
+          # proxy still answers for a container stuck restarting.
+          chmod 600 mongodb/keyfile
+          docker compose -f docker-compose.test.yml up -d
 
       - name: Wait for all test-stack services to become reachable
         run: |
           for i in $(seq 1 30); do
-            mongo_ready=0; redis_ready=0
-            (echo > /dev/tcp/localhost/27018) >/dev/null 2>&1 && mongo_ready=1
+            redis_ready=0
             (echo > /dev/tcp/localhost/6380) >/dev/null 2>&1 && redis_ready=1
-            if [ "$mongo_ready" = "1" ] && [ "$redis_ready" = "1" ]; then
-              echo "Mongo/Redis reachable."
+            if [ "$redis_ready" = "1" ]; then
+              echo "Redis reachable."
               break
             fi
             sleep 2
@@ -282,7 +292,13 @@ jobs:
           sudo apt-get install -y ffmpeg pandoc
 
       - name: Start the dedicated test stack (Postgres/Mongo/Redis)
-        run: docker compose -f docker-compose.test.yml up -d
+        run: |
+          # See the identical comment in integration-tests above:
+          # mongod refuses to start with --keyFile unless the key file
+          # is 600 or stricter, and a fresh git checkout doesn't
+          # preserve that.
+          chmod 600 mongodb/keyfile
+          docker compose -f docker-compose.test.yml up -d
 
       - name: Wait for all test-stack services to become reachable
         run: |
