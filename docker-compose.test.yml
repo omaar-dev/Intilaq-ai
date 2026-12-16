@@ -2,7 +2,7 @@ name: intilaq-ai-test
 
 services:
   mongodb-test:
-    image: mongo:${MONGODB_VERSION}
+    image: mongo:${MONGODB_VERSION:-8}
     container_name: mongodb-test-container
     command: ["--replSet", "rs0", "--auth", "--keyFile", "/etc/mongodb-keyfile", "--bind_ip_all"]
     networks:
@@ -18,7 +18,7 @@ services:
       - ./mongodb/keyfile:/etc/mongodb-keyfile:ro
 
   mongodb-test-init:
-    image: mongo:${MONGODB_VERSION}
+    image: mongo:${MONGODB_VERSION:-8}
     container_name: mongodb-test-init-container
     depends_on:
       - mongodb-test
@@ -34,7 +34,7 @@ services:
     restart: "no"
 
   redis-test:
-    image: redis:${REDIS_VERSION}
+    image: redis:${REDIS_VERSION:-7}
     container_name: redis-test-container
     networks:
       - my_network
@@ -44,7 +44,7 @@ services:
       - redis_test_data:/data
                                                     
   postgres-test:
-    image: postgres:${POSTGRES_VERSION}
+    image: postgres:${POSTGRES_VERSION:-16}
     container_name: postgres-test-container
     networks:
       - my_network
