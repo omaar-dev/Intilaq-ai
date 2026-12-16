@@ -160,15 +160,26 @@ jobs:
       - name: Wait for all test-stack services to become reachable
         run: |
           for i in $(seq 1 30); do
-            pg_ready=0; mongo_ready=0; redis_ready=0
-            (echo > /dev/tcp/localhost/5433) >/dev/null 2>&1 && pg_ready=1
+            mongo_ready=0; redis_ready=0
             (echo > /dev/tcp/localhost/27018) >/dev/null 2>&1 && mongo_ready=1
             (echo > /dev/tcp/localhost/6380) >/dev/null 2>&1 && redis_ready=1
-            if [ "$pg_ready" = "1" ] && [ "$mongo_ready" = "1" ] && [ "$redis_ready" = "1" ]; then
-              echo "All services reachable."
+            if [ "$mongo_ready" = "1" ] && [ "$redis_ready" = "1" ]; then
+              echo "Mongo/Redis reachable."
               break
             fi
-            echo "Waiting for services... (pg=$pg_ready mongo=$mongo_ready redis=$redis_ready)"
+            sleep 2
+          done
+          # TCP accepting != Postgres actually ready to serve queries
+          # (the daemon can still be mid-initdb/startup for a moment
+          # after Docker's port proxy already accepts connections,
+          # which raced the very next psql call). pg_isready checks
+          # readiness from inside the container itself.
+          for i in $(seq 1 30); do
+            if docker exec postgres-test-container pg_isready -U testadmin -d intilaq_test_db >/dev/null 2>&1; then
+              echo "Postgres ready."
+              break
+            fi
+            echo "Waiting for Postgres to accept connections... (attempt $i)"
             sleep 2
           done
 
@@ -194,7 +205,13 @@ jobs:
 
   service-tests:
     name: Microservice tests (3 services, dedicated test stack, non-blocking)
-    runs-on: ubuntu-latest
+    # Playwright's `--with-deps` installs OS packages by name, and
+    # ubuntu-latest's current image renamed libasound2 -> libasound2t64
+    # (time64 ABI transition), which breaks that install with
+    # "Package 'libasound2' has no installation candidate" --
+    # a known Playwright/Ubuntu-noble+ issue. Pinning to 22.04 keeps
+    # the package names Playwright's installer still expects.
+    runs-on: ubuntu-22.04
     # Non-blocking for the same reason integration-tests is: real
     # infra (Mongo/Redis test stack, ffmpeg, Playwright/Chromium,
     # Pandoc), new, not yet proven stable enough to gate merges.
