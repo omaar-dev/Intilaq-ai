@@ -183,6 +183,30 @@ jobs:
             sleep 2
           done
 
+      - name: Point the throwaway .env at the dedicated test stack
+        # `python -m alembic upgrade head` below is a bare CLI
+        # invocation, not run through pytest -- so tests/conftest.py's
+        # _point_tests_at_the_dedicated_test_stack() (which merges
+        # .env.test into os.environ before Settings() builds) never
+        # executes for it. Settings() still requires every field
+        # (Mongo/Redis included, even though alembic only touches
+        # Postgres), so replicate that same merge here by appending
+        # .env.test's raw fields (committed, throwaway, matches
+        # conftest.py's own values exactly -- no guessing) plus the
+        # composed connection strings conftest.py derives from them.
+        run: |
+          cat .env.test >> .env
+          set -a
+          source .env.test
+          set +a
+          cat >> .env <<EOF
+          MONGO_URI=mongodb://${MONGO_INITDB_ROOT_USERNAME}:${MONGO_INITDB_ROOT_PASSWORD}@localhost:27018/?authSource=admin&replicaSet=rs0&directConnection=true
+          MONGO_DB_NAME=intilaq_test_db
+          REDIS_URL=redis://localhost:6380
+          POSTGRES_HOST=localhost
+          POSTGRES_PORT=5433
+          EOF
+
       - name: Create the alembic schema on the test database
         # migrations/env.py reads settings.POSTGRES_URL, which (via
         # Settings' own .env_file + process-env precedence) resolves to
