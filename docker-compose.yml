@@ -2,7 +2,7 @@ services:
   mongodb:
     image: mongo:${MONGODB_VERSION}
     container_name: mongodb-container
-    command: ["mongod", "--replSet", "rs0", "--bind_ip_all" ,"--keyFile", "/etc/mongodb-keyfile"]
+    command: ["--replSet", "rs0", "--auth", "--keyFile", "/etc/mongodb-keyfile", "--bind_ip_all"]
     networks:
       - my_network
     ports:

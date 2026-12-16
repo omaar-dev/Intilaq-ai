@@ -1,32 +1,437 @@
+
 {
   "__inputs": [],
   "__requires": [
-    {"type": "grafana", "id": "grafana", "name": "Grafana", "version": "10.0.0"},
-    {"type": "datasource", "id": "prometheus", "name": "Prometheus", "version": "1.0.0"}
+    {
+      "type": "grafana",
+      "id": "grafana",
+      "name": "Grafana",
+      "version": "10.0.0"
+    },
+    {
+      "type": "datasource",
+      "id": "prometheus",
+      "name": "Prometheus",
+      "version": "1.0.0"
+    }
   ],
-  "annotations": {"list": []},
-  "editable": false,
+  "annotations": {
+    "list": []
+  },
+  "editable": true,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 1,
   "links": [],
   "panels": [
-    {"id": 1, "type": "stat", "title": "Infrastructure Targets Up", "gridPos": {"h": 4, "w": 6, "x": 0, "y": 0}, "datasource": "Prometheus", "targets": [{"expr": "sum(up{job=~\"redis|postgresql|mongodb\"})", "refId": "A"}], "fieldConfig": {"defaults": {"unit": "short", "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "green", "value": 3}]}}}, "options": {"reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}, "orientation": "auto", "textMode": "auto", "colorMode": "value", "graphMode": "none"}},
-    {"id": 2, "type": "timeseries", "title": "HTTP Request Rate", "gridPos": {"h": 8, "w": 12, "x": 6, "y": 0}, "datasource": "Prometheus", "targets": [{"expr": "sum(rate(intilaq_http_requests_total[5m])) by (http_route)", "legendFormat": "{{http_route}}", "refId": "A"}], "fieldConfig": {"defaults": {"unit": "reqps", "color": {"mode": "palette-classic"}}}, "options": {"legend": {"displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "multi"}}},
-    {"id": 3, "type": "timeseries", "title": "HTTP 5xx Error Rate", "gridPos": {"h": 8, "w": 12, "x": 18, "y": 0}, "datasource": "Prometheus", "targets": [{"expr": "sum(rate(intilaq_http_requests_total{http_response_status_code=~\"5..\"}[5m])) by (http_route)", "legendFormat": "{{http_route}}", "refId": "A"}], "fieldConfig": {"defaults": {"unit": "reqps", "color": {"mode": "continuous-RdYlGr"}}}, "options": {"legend": {"displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "multi"}}},
-    {"id": 4, "type": "timeseries", "title": "HTTP p95 Duration", "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8}, "datasource": "Prometheus", "targets": [{"expr": "histogram_quantile(0.95, sum(rate(intilaq_http_request_duration_milliseconds_bucket[5m])) by (le))", "legendFormat": "p95", "refId": "A"}], "fieldConfig": {"defaults": {"unit": "ms"}}, "options": {"legend": {"displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "single"}}},
-    {"id": 5, "type": "timeseries", "title": "Worker Outcomes", "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8}, "datasource": "Prometheus", "targets": [{"expr": "sum(rate(intilaq_events_total[5m])) by (service, status)", "legendFormat": "{{service}} / {{status}}", "refId": "A"}], "fieldConfig": {"defaults": {"unit": "ops"}}, "options": {"legend": {"displayMode": "table", "placement": "bottom"}, "tooltip": {"mode": "multi"}}},
-    {"id": 6, "type": "timeseries", "title": "Workflow Completion Rate", "gridPos": {"h": 8, "w": 8, "x": 0, "y": 16}, "datasource": "Prometheus", "targets": [{"expr": "sum(rate(intilaq_workflow_completed_total[5m])) by (workflow)", "legendFormat": "{{workflow}}", "refId": "A"}], "fieldConfig": {"defaults": {"unit": "ops"}}, "options": {"legend": {"displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "multi"}}},
-    {"id": 7, "type": "timeseries", "title": "Domain Failures", "gridPos": {"h": 8, "w": 8, "x": 8, "y": 16}, "datasource": "Prometheus", "targets": [{"expr": "sum(rate(intilaq_domain_failures_total[5m])) by (failure_type)", "legendFormat": "{{failure_type}}", "refId": "A"}], "fieldConfig": {"defaults": {"unit": "ops", "color": {"mode": "continuous-RdYlGr"}}}, "options": {"legend": {"displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "multi"}}},
-    {"id": 8, "type": "timeseries", "title": "Workflow Duration p95", "gridPos": {"h": 8, "w": 8, "x": 16, "y": 16}, "datasource": "Prometheus", "targets": [{"expr": "histogram_quantile(0.95, sum(rate(intilaq_workflow_duration_milliseconds_bucket[5m])) by (le, workflow))", "legendFormat": "{{workflow}}", "refId": "A"}], "fieldConfig": {"defaults": {"unit": "ms"}}, "options": {"legend": {"displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "multi"}}}
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "HTTP Request Latency Percentiles",
+      "description": "HTTP request latency distribution using P50, P75, P90 and P95 percentiles.",
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.50, sum(rate(intilaq_http_request_duration_milliseconds_bucket[5m])) by (le))",
+          "legendFormat": "P50",
+          "refId": "A"
+        },
+        {
+          "expr": "histogram_quantile(0.75, sum(rate(intilaq_http_request_duration_milliseconds_bucket[5m])) by (le))",
+          "legendFormat": "P75",
+          "refId": "B"
+        },
+        {
+          "expr": "histogram_quantile(0.90, sum(rate(intilaq_http_request_duration_milliseconds_bucket[5m])) by (le))",
+          "legendFormat": "P90",
+          "refId": "C"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(intilaq_http_request_duration_milliseconds_bucket[5m])) by (le))",
+          "legendFormat": "P95",
+          "refId": "D"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "HTTP Average Latency",
+      "description": "Average HTTP request duration calculated from histogram sum and count.",
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "sum(rate(intilaq_http_request_duration_milliseconds_sum[5m])) / sum(rate(intilaq_http_request_duration_milliseconds_count[5m]))",
+          "legendFormat": "Average Latency",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "color": {
+            "mode": "continuous-RdYlGr"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "fillOpacity": 15,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "HTTP Throughput",
+      "description": "Total HTTP request throughput across the application.",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 9
+      },
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "sum(rate(intilaq_http_requests_total[5m]))",
+          "legendFormat": "Requests / sec",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "fillOpacity": 20,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "HTTP 5xx Error Rate",
+      "description": "Percentage of HTTP requests resulting in server errors.",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 9
+      },
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "100 * sum(rate(intilaq_http_requests_total{http_response_status_code=~\"5..\"}[5m])) / sum(rate(intilaq_http_requests_total[5m]))",
+          "legendFormat": "5xx Error %",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "color": {
+            "mode": "continuous-RdYlGr"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "fillOpacity": 15,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Worker Outcomes",
+      "description": "Worker event processing rates grouped by service and status.",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 17
+      },
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "sum(rate(intilaq_events_total[5m])) by (service, status)",
+          "legendFormat": "{{service}} / {{status}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Workflow Completion Rate",
+      "description": "Rate of completed workflows grouped by workflow type.",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 17
+      },
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "sum(rate(intilaq_workflow_completed_total[5m])) by (workflow)",
+          "legendFormat": "{{workflow}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Domain Failures",
+      "description": "Rate of business-domain failures grouped by failure type.",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 25
+      },
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "sum(rate(intilaq_domain_failures_total[5m])) by (failure_type)",
+          "legendFormat": "{{failure_type}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Workflow Duration Percentiles",
+      "description": "Workflow execution duration distribution using P50, P90 and P95 grouped by workflow type.",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 25
+      },
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.50, sum(rate(intilaq_workflow_duration_milliseconds_bucket[5m])) by (le, workflow))",
+          "legendFormat": "{{workflow}} / P50",
+          "refId": "A"
+        },
+        {
+          "expr": "histogram_quantile(0.90, sum(rate(intilaq_workflow_duration_milliseconds_bucket[5m])) by (le, workflow))",
+          "legendFormat": "{{workflow}} / P90",
+          "refId": "B"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(intilaq_workflow_duration_milliseconds_bucket[5m])) by (le, workflow))",
+          "legendFormat": "{{workflow}} / P95",
+          "refId": "C"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    }
   ],
   "refresh": "30s",
   "schemaVersion": 39,
-  "tags": ["intilaq", "observability", "red", "workflows"],
-  "templating": {"list": []},
-  "time": {"from": "now-1h", "to": "now"},
+  "tags": [
+    "intilaq",
+    "observability",
+    "application-health",
+    "workflows",
+    "performance"
+  ],
+  "templating": {
+    "list": []
+  },
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
   "timepicker": {},
   "timezone": "browser",
   "title": "Intilaq-Ai - Service Overview",
   "uid": "intilaq-overview",
-  "version": 1
+  "version": 3
 }

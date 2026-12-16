@@ -1,0 +1,311 @@
+
+name: Tests
+
+on:
+  push:
+
+  pull_request:
+    branches: [v2]
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit-tests:
+    name: Unit tests (mocked infra, blocking)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.fastapi.txt -r requirements-dev.txt
+
+      - name: Run unit suite
+        run: python -m pytest tests/unit -v
+
+  integration-tests:
+    name: Integration tests (dedicated test stack, non-blocking)
+    runs-on: ubuntu-latest
+    # Deliberately non-blocking for now, per the agreed rollout plan:
+    # this suite hits real infra (Docker Compose, Alembic migrations,
+    # a Mongo replica set) and is new -- let it run and report on every
+    # PR without yet being able to block merges, until it's proven
+    # stable enough to flip to blocking.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.fastapi.txt -r requirements-dev.txt
+
+      - name: Generate a throwaway .env for the non-DB Settings fields
+        # Only the fields Settings() needs that DON'T touch live infra
+        # (SMTP, SECRET_KEY, OTel config, ...) -- the Mongo/Postgres/
+        # Redis connection strings come from the dedicated test stack
+        # instead (.env.test, already committed and checked out above;
+        # tests/conftest.py overrides MONGO_URI/POSTGRES_URL/REDIS_URL
+        # to point at it). Nothing here is a real credential.
+        run: |
+          cat > .env <<'EOF'
+          SMTP_SERVER=localhost
+          SMTP_PORT=587
+          SMTP_USERNAME=ci@example.com
+          SMTP_PASSWORD=throwaway-ci-password
+          EMAIL_FROM=ci@example.com
+          SECRET_KEY=throwaway-ci-only-secret-key-not-used-anywhere-else
+          ALGORITHM=HS256
+          ACCESS_TOKEN_EXPIRE_MINUTES=60
+          FRONTEND_ORIGINS=http://localhost:5500
+          AUTH_COOKIE_MAX_AGE=9999999999999999999999
+          HR_AUTH_COOKIE_MAX_AGE=999999999999999999
+          WHISPER_SERVICE_URL=http://localhost:5001/api/transcribe
+          GENAI_API_KEY=ci-placeholder-not-a-real-key
+          SERVICE_NAME=intilaqai-fastapi
+          SERVICE_VERSION=1.0.0
+          ENVIRONMENT=development
+          OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4317
+          GRAFANA_ADMIN_USER=admin
+          GRAFANA_ADMIN_PASSWORD=admin
+          REDIS_CONSUMER_GROUP_NOTIFICATION=notification-consumer-group
+          REDIS_CONSUMER_GROUP_AI=stt-consumer-group
+          REDIS_CONSUMER_GROUP_DOCUMENT=document-consumer-group
+          NGINX_VERSION=1.31.3
+          OTEL_COLLECTOR_VERSION=0.158.0
+          TEMPO_VERSION=3.0.0
+          GRAFANA_VERSION=13.2.0
+          LOKI_VERSION=3.6.0
+          ALLOY_VERSION=v1.21.3
+          DOCKER_SOCKET_PROXY_VERSION=latest
+          TEST_USER_EMAIL=integration-test@example.com
+          TEST_USER_PASSWORD=integration-test-password-123
+          EOF
+
+      - name: Start the dedicated test stack (Postgres/Mongo/Redis)
+        run: docker compose -f docker-compose.test.yml up -d
+
+      - name: Wait for all test-stack services to become reachable
+        run: |
+          for i in $(seq 1 30); do
+            pg_ready=0; mongo_ready=0; redis_ready=0
+            (echo > /dev/tcp/localhost/5433) >/dev/null 2>&1 && pg_ready=1
+            (echo > /dev/tcp/localhost/27018) >/dev/null 2>&1 && mongo_ready=1
+            (echo > /dev/tcp/localhost/6380) >/dev/null 2>&1 && redis_ready=1
+            if [ "$pg_ready" = "1" ] && [ "$mongo_ready" = "1" ] && [ "$redis_ready" = "1" ]; then
+              echo "All services reachable."
+              break
+            fi
+            echo "Waiting for services... (pg=$pg_ready mongo=$mongo_ready redis=$redis_ready)"
+            sleep 2
+          done
+
+      - name: Create the alembic schema on the test database
+        # migrations/env.py reads settings.POSTGRES_URL, which (via
+        # Settings' own .env_file + process-env precedence) resolves to
+        # whatever POSTGRES_URL is in THIS step's environment -- a
+        # fresh database (test stack) can't run `alembic upgrade head`
+        # without the alembic schema existing first.
+        run: docker exec postgres-test-container psql -U testadmin -d intilaq_test_db -c "CREATE SCHEMA IF NOT EXISTS alembic;"
+
+      - name: Run Postgres migrations against the test database
+        env:
+          POSTGRES_URL: postgresql+asyncpg://testadmin:test-only-password-123@localhost:5433/intilaq_test_db
+        run: python -m alembic upgrade head
+
+      - name: Run integration suite
+        run: python -m pytest tests/integration -v
+
+      - name: Tear down the test stack
+        if: always()
+        run: docker compose -f docker-compose.test.yml down -v
+
+  service-tests:
+    name: Microservice tests (3 services, dedicated test stack, non-blocking)
+    runs-on: ubuntu-latest
+    # Non-blocking for the same reason integration-tests is: real
+    # infra (Mongo/Redis test stack, ffmpeg, Playwright/Chromium,
+    # Pandoc), new, not yet proven stable enough to gate merges.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install system deps (ffmpeg/ffprobe for speech_to_text_service, pandoc for document_service)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg pandoc
+
+      - name: Start the dedicated test stack (Postgres/Mongo/Redis)
+        run: docker compose -f docker-compose.test.yml up -d
+
+      - name: Wait for all test-stack services to become reachable
+        run: |
+          for i in $(seq 1 30); do
+            mongo_ready=0; redis_ready=0
+            (echo > /dev/tcp/localhost/27018) >/dev/null 2>&1 && mongo_ready=1
+            (echo > /dev/tcp/localhost/6380) >/dev/null 2>&1 && redis_ready=1
+            if [ "$mongo_ready" = "1" ] && [ "$redis_ready" = "1" ]; then
+              echo "All services reachable."
+              break
+            fi
+            sleep 2
+          done
+
+      # ---- document_service ----
+      - name: Generate a throwaway .env for document_service
+        # Mongo/Redis fields are overridden at test-collection time by
+        # this service's own conftest.py (points at the dedicated test
+        # stack) -- these only need to satisfy Settings() validation.
+        run: |
+          cat > services/document_service/.env <<'EOF'
+          REDIS_URL=redis://localhost:6380
+          REDIS_STREAM_DOCUMENT=intilaq:event:document
+          REDIS_CONSUMER_GROUP_DOCUMENT=intilaq:document:cv
+          SERVICE_NAME=intilaq:document-processor-ci
+          MONGO_URI=mongodb://testadmin:test-only-password-123@localhost:27018/?authSource=admin&replicaSet=rs0&directConnection=true
+          MONGO_DB_NAME=resumes_db
+          MONGO_OUTBOX_DB_NAME=outbox_db
+          MONGO_INITDB_ROOT_USERNAME=testadmin
+          MONGO_INITDB_ROOT_PASSWORD=test-only-password-123
+          SERVICE_VERSION=1.0.0
+          DEPLOYMENT_ENVIRONMENT=ci
+          OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4317
+          OTEL_EXPORTER_OTLP_INSECURE=true
+          OTEL_BSP_MAX_QUEUE_SIZE=2048
+          OTEL_BSP_MAX_EXPORT_BATCH_SIZE=512
+          OTEL_BSP_SCHEDULE_DELAY=5000
+          OTEL_BSP_EXPORT_TIMEOUT=30000
+          EOF
+
+      - name: Set up document_service's venv
+        working-directory: services/document_service
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install --upgrade pip
+          .venv/bin/pip install -r requirements.document.txt -r requirements-dev.txt
+
+      - name: Install Playwright Chromium for document_service
+        working-directory: services/document_service
+        run: .venv/bin/python -m playwright install --with-deps chromium
+
+      - name: Run document_service's own test suite
+        working-directory: services/document_service
+        continue-on-error: true
+        run: .venv/bin/python -m pytest -v
+
+      # ---- notification_service ----
+      - name: Generate a throwaway .env for notification_service
+        run: |
+          cat > services/notification_service/.env <<'EOF'
+          REDIS_URL=redis://localhost:6380
+          REDIS_STREAM_NOTIFICATION=intilaq:event:notification
+          REDIS_CONSUMER_GROUP_NOTIFICATION=notification-consumer-group
+          MONGO_URI=mongodb://testadmin:test-only-password-123@localhost:27018/?authSource=admin&replicaSet=rs0&directConnection=true
+          MONGO_OUTBOX_DB_NAME=outbox_db
+          MONGO_INITDB_ROOT_USERNAME=testadmin
+          MONGO_INITDB_ROOT_PASSWORD=test-only-password-123
+          SMTP_SERVER=localhost
+          SMTP_PORT=587
+          SMTP_USERNAME=ci@example.com
+          SMTP_PASSWORD=throwaway-ci-password
+          EMAIL_FROM=ci@example.com
+          SERVICE_NAME=intilaq:notification-processor-ci
+          SERVICE_VERSION=1.0.0
+          DEPLOYMENT_ENVIRONMENT=ci
+          OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4317
+          OTEL_EXPORTER_OTLP_INSECURE=true
+          OTEL_BSP_MAX_QUEUE_SIZE=2048
+          OTEL_BSP_MAX_EXPORT_BATCH_SIZE=512
+          OTEL_BSP_SCHEDULE_DELAY=5000
+          OTEL_BSP_EXPORT_TIMEOUT=30000
+          EOF
+
+      - name: Set up notification_service's venv
+        working-directory: services/notification_service
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install --upgrade pip
+          .venv/bin/pip install -r requirements.notification.txt -r requirements-dev.txt
+
+      - name: Run notification_service's own test suite
+        working-directory: services/notification_service
+        continue-on-error: true
+        run: .venv/bin/python -m pytest -v
+
+      # ---- speech_to_text_service ----
+      - name: Generate a throwaway .env for speech_to_text_service
+        run: |
+          cat > services/speech_to_text_service/.env <<'EOF'
+          REDIS_URL=redis://localhost:6380
+          REDIS_STREAM_AI=intilaq:event:whisper
+          REDIS_CONSUMER_GROUP_AI=stt-consumer-group
+          SERVICE_NAME=intilaq:speech-processor-ci
+          MONGO_URI=mongodb://testadmin:test-only-password-123@localhost:27018/?authSource=admin&replicaSet=rs0&directConnection=true
+          MONGO_interview_DB_NAME=interview_db
+          MONGO_hr_DB_NAME=hr_db
+          MONGO_OUTBOX_DB_NAME=outbox_db
+          MONGO_INITDB_ROOT_USERNAME=testadmin
+          MONGO_INITDB_ROOT_PASSWORD=test-only-password-123
+          WHISPER_MODEL_PATH=/tmp/whisper-models
+          WHISPER_MODEL_NAME=tiny
+          SERVICE_VERSION=1.0.0
+          DEPLOYMENT_ENVIRONMENT=ci
+          OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4317
+          OTEL_EXPORTER_OTLP_INSECURE=true
+          OTEL_BSP_MAX_QUEUE_SIZE=2048
+          OTEL_BSP_MAX_EXPORT_BATCH_SIZE=512
+          OTEL_BSP_SCHEDULE_DELAY=5000
+          OTEL_BSP_EXPORT_TIMEOUT=30000
+          EOF
+
+      - name: Set up speech_to_text_service's venv
+        working-directory: services/speech_to_text_service
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install --upgrade pip
+          .venv/bin/pip install -r requirements.speech_to_text.txt -r requirements-dev.txt
+
+      - name: Run speech_to_text_service's own test suite
+        working-directory: services/speech_to_text_service
+        continue-on-error: true
+        # The `whisper` marker exercises the real openai-whisper/torch
+        # model (slow, CPU-heavy) -- none of this service's own tests
+        # actually need it (Whisper itself is always mocked at this
+        # layer), so it's excluded here even though torch/whisper ARE
+        # installed above (they're still needed at import time by
+        # Infra/whisper/*, just never invoked for real in CI).
+        run: .venv/bin/python -m pytest -v -m "not whisper"
+
+      # ---- system E2E: shells into each service's venv just built above ----
+      - name: Install backend's own dependencies (for tests/system/e2e's orchestrator)
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.fastapi.txt -r requirements-dev.txt
+
+      - name: Run tests/system/e2e (orchestrates all 3 services' own E2E tests)
+        continue-on-error: true
+        run: python -m pytest tests/system/e2e -v
+
+      - name: Tear down the test stack
+        if: always()
+        run: docker compose -f docker-compose.test.yml down -v

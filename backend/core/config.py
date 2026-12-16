@@ -88,7 +88,8 @@ class Settings(BaseSettings):
     LOKI_VERSION: str
     ALLOY_VERSION: str
     DOCKER_SOCKET_PROXY_VERSION: str
-
+    TEST_USER_PASSWORD :  str
+    TEST_USER_EMAIL :  str 
     
     class Config:
         env_file = ".env"

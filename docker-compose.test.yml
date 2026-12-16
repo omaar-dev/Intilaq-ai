@@ -1,0 +1,65 @@
+name: intilaq-ai-test
+
+services:
+  mongodb-test:
+    image: mongo:${MONGODB_VERSION}
+    container_name: mongodb-test-container
+    command: ["--replSet", "rs0", "--auth", "--keyFile", "/etc/mongodb-keyfile", "--bind_ip_all"]
+    networks:
+      - my_network
+    ports:
+      - "27018:27017"
+    env_file:
+      - .env.test
+    environment:
+      MONGO_HOST: mongodb-test-container
+    volumes:
+      - mongodb_test_data:/data/db
+      - ./mongodb/keyfile:/etc/mongodb-keyfile:ro
+
+  mongodb-test-init:
+    image: mongo:${MONGODB_VERSION}
+    container_name: mongodb-test-init-container
+    depends_on:
+      - mongodb-test
+    networks:
+      - my_network
+    env_file:
+      - .env.test
+    environment:
+      MONGO_HOST: mongodb-test-container
+    volumes:
+      - ./mongodb/init-replica-set.sh:/init-replica-set.sh:ro
+    entrypoint: ["/bin/bash", "/init-replica-set.sh"]
+    restart: "no"
+
+  redis-test:
+    image: redis:${REDIS_VERSION}
+    container_name: redis-test-container
+    networks:
+      - my_network
+    ports:
+      - "6380:6379"
+    volumes:
+      - redis_test_data:/data
+                                                    
+  postgres-test:
+    image: postgres:${POSTGRES_VERSION}
+    container_name: postgres-test-container
+    networks:
+      - my_network
+    ports:
+      - "5433:5432"
+    env_file:
+      - .env.test
+    volumes:
+      - postgres_test_data:/var/lib/postgresql/data
+
+networks:
+  my_network:
+    name: intilaq-ai-test_my_network
+
+volumes:
+  mongodb_test_data:
+  redis_test_data:
+  postgres_test_data:
