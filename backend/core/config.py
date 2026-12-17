@@ -4,16 +4,9 @@ class Settings(BaseSettings):
     # MongoDB Configuration
     MONGO_URI: str
     MONGO_DB_NAME: str
-    MONGO_INITDB_ROOT_USERNAME: str
-    MONGO_INITDB_ROOT_PASSWORD: str
     # Redis Configuration
     REDIS_URL: str
     # PostgreSQL Configuration
-    POSTGRES_USER: str
-    POSTGRES_PASSWORD: str
-    POSTGRES_HOST: str
-    POSTGRES_PORT: int
-    POSTGRES_DB: str
     POSTGRES_URL: str
 
     # SMTP (Email) Configurations
@@ -52,8 +45,6 @@ class Settings(BaseSettings):
     OTEL_BSP_EXPORT_TIMEOUT: int = 30000
     SERVICE_VERSION : str
     ENVIRONMENT : str
-    GRAFANA_ADMIN_USER: str
-    GRAFANA_ADMIN_PASSWORD: str
 
       # -- REDIS STREAMS (from your .env)
     REDIS_STREAM_AI: str = "intilaq:event:whisper"
@@ -73,25 +64,13 @@ class Settings(BaseSettings):
     task_max_attempts: int = 5
     task_retention_days: int = 90
 
-    # ------------------ Database ------------------
-    MONGODB_VERSION: str
-    REDIS_VERSION: str
-    POSTGRES_VERSION: str
 
-    # ------------------ Web Server ------------------
-    NGINX_VERSION: str
-
-    # ------------------ Observability ------------------
-    OTEL_COLLECTOR_VERSION: str
-    TEMPO_VERSION: str
-    GRAFANA_VERSION: str
-    LOKI_VERSION: str
-    ALLOY_VERSION: str
-    DOCKER_SOCKET_PROXY_VERSION: str
-    TEST_USER_PASSWORD :  str
-    TEST_USER_EMAIL :  str 
     
     class Config:
         env_file = ".env"
+        # The shared .env also carries docker-compose-only values (image
+        # versions, Grafana creds, load-generator creds) that the app never
+        # reads; ignore them instead of rejecting the file.
+        extra = "ignore"
 
 settings = Settings()

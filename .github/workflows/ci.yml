@@ -44,7 +44,7 @@ jobs:
       # backend/core/config.py builds Settings() at import time, so even
       # fully-mocked unit tests need a syntactically valid .env.
       - name: Throwaway .env so Settings() imports cleanly
-        run: cp .env.ci.unit .env
+        run: cp .env.ci .env
 
       - name: Run unit suite
         run: python -m pytest tests/unit -v --junitxml=unit-results.xml
@@ -82,7 +82,7 @@ jobs:
       # connection strings pointing at the test stack.
       - name: Point .env at the dedicated test stack
         run: |
-          cat .env.ci.backend .env.test > .env
+          cat .env.ci .env.test > .env
           set -a
           source .env.test
           set +a

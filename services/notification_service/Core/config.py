@@ -31,8 +31,6 @@ class Settings(BaseSettings):
     # - - - Mongo ---- 
     MONGO_URI: str
     MONGO_OUTBOX_DB_NAME : str 
-    MONGO_INITDB_ROOT_USERNAME: str
-    MONGO_INITDB_ROOT_PASSWORD: str
     
     # ---- SMTP ----
     SMTP_SERVER: str
@@ -51,14 +49,14 @@ class Settings(BaseSettings):
 
     # ---- OpenTelemetry ----
     OTEL_EXPORTER_OTLP_ENDPOINT: str
-    OTEL_EXPORTER_OTLP_INSECURE: bool 
-
+    OTEL_EXPORTER_OTLP_INSECURE: bool = True
     # ---- Batch Span Processor ----
-    OTEL_BSP_MAX_QUEUE_SIZE: int 
-    OTEL_BSP_MAX_EXPORT_BATCH_SIZE: int
-    OTEL_BSP_SCHEDULE_DELAY: int 
-    OTEL_BSP_EXPORT_TIMEOUT: int 
+    OTEL_BSP_MAX_QUEUE_SIZE: int = 2048
+    OTEL_BSP_MAX_EXPORT_BATCH_SIZE: int = 512
+    OTEL_BSP_SCHEDULE_DELAY: int = 5000
+    OTEL_BSP_EXPORT_TIMEOUT: int = 30000
 
     class Config:
         env_file = ".env"
+        extra = "ignore"
 settings = Settings()

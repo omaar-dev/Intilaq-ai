@@ -21,7 +21,6 @@ __pycache__/
 
 # Local configuration and secrets
 .env
-.env.integration
 **/.env
 mongodb/keyfile
 certs/
@@ -40,3 +39,5 @@ htmlcov/
 dist/
 build/
 *.egg-info/
+
+docs/
