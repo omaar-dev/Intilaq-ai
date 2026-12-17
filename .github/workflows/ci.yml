@@ -1,0 +1,219 @@
+name: CI
+
+on:
+  push:
+    # `test/**` is temporary while the CI rollout is being iterated on.
+    branches: [main, v2, "test/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.11"
+
+# Rollout policy: `unit` is the only job wired into `gate`, so it is the
+# only one that can block a merge. `integration` and `services` fail
+# honestly (red) but are not required checks until they have proven
+# stable; then add them to `gate.needs`. No continue-on-error anywhere:
+# a failure must be visible.
+jobs:
+  unit:
+    name: unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: |
+            requirements.fastapi.txt
+            requirements-dev.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements.fastapi.txt -r requirements-dev.txt
+
+      # backend/core/config.py builds Settings() at import time, so even
+      # fully-mocked unit tests need a syntactically valid .env.
+      - name: Throwaway .env so Settings() imports cleanly
+        run: cp .env.ci.unit .env
+
+      - name: Run unit suite
+        run: python -m pytest tests/unit -v --junitxml=unit-results.xml
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: unit-results
+          path: unit-results.xml
+
+  integration:
+    name: integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: |
+            requirements.fastapi.txt
+            requirements-dev.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements.fastapi.txt -r requirements-dev.txt
+
+      - name: Start the dedicated test stack (Postgres/Mongo/Redis)
+        run: ./scripts/ci/start-test-stack.sh
+
+      # `alembic upgrade head` is a bare CLI call, not run through pytest,
+      # so tests/conftest.py's merge of .env.test never happens for it.
+      # Replicate that merge: non-DB fields + .env.test + the composed
+      # connection strings pointing at the test stack.
+      - name: Point .env at the dedicated test stack
+        run: |
+          cat .env.ci.backend .env.test > .env
+          set -a
+          source .env.test
+          set +a
+          cat >> .env <<EOF
+          MONGO_URI=mongodb://${MONGO_INITDB_ROOT_USERNAME}:${MONGO_INITDB_ROOT_PASSWORD}@localhost:27018/?authSource=admin&replicaSet=rs0&directConnection=true
+          MONGO_DB_NAME=intilaq_test_db
+          REDIS_URL=redis://localhost:6380
+          POSTGRES_HOST=localhost
+          POSTGRES_PORT=5433
+          EOF
+
+      # A fresh database cannot run `alembic upgrade head` without the
+      # alembic schema existing first (migrations/env.py).
+      - name: Create the alembic schema
+        run: docker exec postgres-test-container psql -U testadmin -d intilaq_test_db -c "CREATE SCHEMA IF NOT EXISTS alembic;"
+
+      - name: Run Postgres migrations
+        env:
+          POSTGRES_URL: postgresql+asyncpg://testadmin:test-only-password-123@localhost:5433/intilaq_test_db
+        run: python -m alembic upgrade head
+
+      - name: Run integration suite
+        run: python -m pytest tests/integration -v --junitxml=integration-results.xml
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: integration-results
+          path: integration-results.xml
+
+      - name: Test stack logs
+        if: failure()
+        run: docker compose -f docker-compose.test.yml logs --no-color
+
+      - name: Tear down the test stack
+        if: always()
+        run: docker compose -f docker-compose.test.yml down -v
+
+  services:
+    name: service (${{ matrix.service }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      # One failing service must not cancel the others.
+      fail-fast: false
+      matrix:
+        include:
+          # Playwright's `--with-deps` needs libasound2, renamed
+          # libasound2t64 on Ubuntu 24.04+, so this one is pinned to 22.04.
+          - service: document_service
+            runner: ubuntu-22.04
+            requirements: requirements.document.txt
+            apt: pandoc
+            playwright: true
+            pytest_args: ""
+          - service: notification_service
+            runner: ubuntu-latest
+            requirements: requirements.notification.txt
+            apt: ""
+            playwright: false
+            pytest_args: ""
+          # The `whisper` marker runs the real torch model (slow); the
+          # service's own tests always mock Whisper, so it is excluded.
+          - service: speech_to_text_service
+            runner: ubuntu-latest
+            requirements: requirements.speech_to_text.txt
+            apt: ffmpeg
+            playwright: false
+            pytest_args: -m "not whisper"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: |
+            services/${{ matrix.service }}/${{ matrix.requirements }}
+            services/${{ matrix.service }}/requirements-dev.txt
+
+      - name: Install system dependencies
+        if: matrix.apt != ''
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ${{ matrix.apt }}
+
+      - name: Start the dedicated test stack (Postgres/Mongo/Redis)
+        run: ./scripts/ci/start-test-stack.sh
+
+      # Mongo/Redis values are overridden at collection time by each
+      # service's own conftest.py; these only satisfy Settings().
+      - name: Throwaway .env for ${{ matrix.service }}
+        run: cp services/${{ matrix.service }}/.env.ci services/${{ matrix.service }}/.env
+
+      - name: Set up the service venv
+        working-directory: services/${{ matrix.service }}
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install --upgrade pip
+          .venv/bin/pip install -r ${{ matrix.requirements }} -r requirements-dev.txt
+
+      - name: Install Playwright Chromium
+        if: matrix.playwright
+        working-directory: services/${{ matrix.service }}
+        run: .venv/bin/python -m playwright install --with-deps chromium
+
+      - name: Run ${{ matrix.service }} tests
+        working-directory: services/${{ matrix.service }}
+        run: .venv/bin/python -m pytest -v ${{ matrix.pytest_args }} --junitxml=results.xml
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.service }}-results
+          path: services/${{ matrix.service }}/results.xml
+
+      - name: Test stack logs
+        if: failure()
+        run: docker compose -f docker-compose.test.yml logs --no-color
+
+      - name: Tear down the test stack
+        if: always()
+        run: docker compose -f docker-compose.test.yml down -v
+
+  # The single check to mark "required" in branch protection. Stable
+  # name, so adding jobs to `needs` later never breaks the protection rule.
+  gate:
+    name: gate
+    if: always()
+    needs: [unit]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every gated job to have succeeded
+        run: test "${{ needs.unit.result }}" = "success"

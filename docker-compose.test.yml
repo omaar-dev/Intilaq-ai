@@ -16,6 +16,15 @@ services:
     volumes:
       - mongodb_test_data:/data/db
       - ./mongodb/keyfile:/etc/mongodb-keyfile:ro
+    healthcheck:
+      # Healthy only once rs0 has a writable PRIMARY (not merely once the
+      # port is open), so `docker compose up --wait` is a real readiness
+      # signal. Exits non-zero while the replica set is uninitialised.
+      test: ["CMD-SHELL", "mongosh --quiet -u $$MONGO_INITDB_ROOT_USERNAME -p $$MONGO_INITDB_ROOT_PASSWORD --authenticationDatabase admin --eval 'quit(db.hello().isWritablePrimary ? 0 : 1)'"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
 
   mongodb-test-init:
     image: mongo:${MONGODB_VERSION:-8}
@@ -42,7 +51,12 @@ services:
       - "6380:6379"
     volumes:
       - redis_test_data:/data
-                                                    
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
   postgres-test:
     image: postgres:${POSTGRES_VERSION:-16}
     container_name: postgres-test-container
@@ -54,6 +68,11 @@ services:
       - .env.test
     volumes:
       - postgres_test_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
 
 networks:
   my_network:
