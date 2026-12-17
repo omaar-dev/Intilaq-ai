@@ -285,8 +285,8 @@ jobs:
         if: always()
         run: docker compose -f docker-compose.test.yml down -v
 
-  service-tests:
-    name: Microservice tests (3 services, dedicated test stack, non-blocking)
+  document-service-tests:
+    name: document_service tests (dedicated test stack, non-blocking)
     # Playwright's `--with-deps` installs OS packages by name, and
     # ubuntu-latest's current image renamed libasound2 -> libasound2t64
     # (time64 ABI transition), which breaks that install with
@@ -295,8 +295,8 @@ jobs:
     # the package names Playwright's installer still expects.
     runs-on: ubuntu-22.04
     # Non-blocking for the same reason integration-tests is: real
-    # infra (Mongo/Redis test stack, ffmpeg, Playwright/Chromium,
-    # Pandoc), new, not yet proven stable enough to gate merges.
+    # infra (Mongo/Redis test stack, Playwright/Chromium, Pandoc), new,
+    # not yet proven stable enough to gate merges.
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
@@ -305,14 +305,13 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install system deps (ffmpeg/ffprobe for speech_to_text_service, pandoc for document_service)
+      - name: Install system deps (pandoc for document_service)
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg pandoc
+          sudo apt-get install -y pandoc
 
       - name: Start the dedicated test stack (Postgres/Mongo/Redis)
         run: |
-          # See the identical comment in integration-tests above:
           # mongodb/keyfile is gitignored (it's a secret) and so never
           # exists in CI; generate a fresh throwaway one every run.
           openssl rand -base64 756 | tr -d '\n' > mongodb/keyfile
@@ -331,18 +330,14 @@ jobs:
           docker run --rm -v "$(pwd)/mongodb/keyfile:/etc/mongodb-keyfile" \
             mongo:${MONGODB_VERSION:-8} chown 999:999 /etc/mongodb-keyfile
           docker compose -f docker-compose.test.yml up -d
-          sleep 3
-          echo "=== mongodb-test-container status ==="
-          docker inspect mongodb-test-container --format '{{.State.Status}} (restarts: {{.RestartCount}})' || true
 
       - name: Wait for all test-stack services to become reachable
         run: |
           for i in $(seq 1 30); do
-            mongo_ready=0; redis_ready=0
-            (echo > /dev/tcp/localhost/27018) >/dev/null 2>&1 && mongo_ready=1
+            redis_ready=0
             (echo > /dev/tcp/localhost/6380) >/dev/null 2>&1 && redis_ready=1
-            if [ "$mongo_ready" = "1" ] && [ "$redis_ready" = "1" ]; then
-              echo "All services reachable."
+            if [ "$redis_ready" = "1" ]; then
+              echo "Redis reachable."
               break
             fi
             sleep 2
@@ -366,7 +361,6 @@ jobs:
           fi
           echo "Mongo replica set ready."
 
-      # ---- document_service ----
       - name: Generate a throwaway .env for document_service
         # Mongo/Redis fields are overridden at test-collection time by
         # this service's own conftest.py (points at the dedicated test
@@ -377,7 +371,7 @@ jobs:
           REDIS_STREAM_DOCUMENT=intilaq:event:document
           REDIS_CONSUMER_GROUP_DOCUMENT=intilaq:document:cv
           SERVICE_NAME=intilaq:document-processor-ci
-          MONGO_URI=mongodb://testadmin:test-only-password-123@localhost:27018/?authSource=admin&replicaSet=rs0&directConnection=true
+          MONGO_URI=mongodb://testadmin:***@localhost:27018/?authSource=admin&replicaSet=rs0&directConnection=true
           MONGO_DB_NAME=resumes_db
           MONGO_OUTBOX_DB_NAME=outbox_db
           MONGO_INITDB_ROOT_USERNAME=testadmin
@@ -405,17 +399,66 @@ jobs:
 
       - name: Run document_service's own test suite
         working-directory: services/document_service
-        continue-on-error: true
         run: .venv/bin/python -m pytest -v
 
-      # ---- notification_service ----
+      - name: Tear down the test stack
+        if: always()
+        run: docker compose -f docker-compose.test.yml down -v
+
+  notification-service-tests:
+    name: notification_service tests (dedicated test stack, non-blocking)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Start the dedicated test stack (Postgres/Mongo/Redis)
+        run: |
+          # See the identical comment in document-service-tests above.
+          openssl rand -base64 756 | tr -d '\n' > mongodb/keyfile
+          chmod 600 mongodb/keyfile
+          sync
+          docker run --rm -v "$(pwd)/mongodb/keyfile:/etc/mongodb-keyfile" \
+            mongo:${MONGODB_VERSION:-8} chown 999:999 /etc/mongodb-keyfile
+          docker compose -f docker-compose.test.yml up -d
+
+      - name: Wait for all test-stack services to become reachable
+        run: |
+          for i in $(seq 1 30); do
+            redis_ready=0
+            (echo > /dev/tcp/localhost/6380) >/dev/null 2>&1 && redis_ready=1
+            if [ "$redis_ready" = "1" ]; then
+              echo "Redis reachable."
+              break
+            fi
+            sleep 2
+          done
+          echo "Waiting for mongodb-test-init-container to finish configuring the replica set..."
+          if ! mongo_init_exit_code=$(timeout 120 docker wait mongodb-test-init-container); then
+            echo "mongodb-test-init-container did not exit within 120s:"
+            docker logs mongodb-test-init-container
+            docker logs mongodb-test-container
+            exit 1
+          fi
+          if [ "$mongo_init_exit_code" != "0" ]; then
+            echo "mongodb-test-init-container exited with $mongo_init_exit_code:"
+            docker logs mongodb-test-init-container
+            docker logs mongodb-test-container
+            exit 1
+          fi
+          echo "Mongo replica set ready."
+
       - name: Generate a throwaway .env for notification_service
         run: |
           cat > services/notification_service/.env <<'EOF'
           REDIS_URL=redis://localhost:6380
           REDIS_STREAM_NOTIFICATION=intilaq:event:notification
           REDIS_CONSUMER_GROUP_NOTIFICATION=notification-consumer-group
-          MONGO_URI=mongodb://testadmin:test-only-password-123@localhost:27018/?authSource=admin&replicaSet=rs0&directConnection=true
+          MONGO_URI=mongodb://testadmin:***@localhost:27018/?authSource=admin&replicaSet=rs0&directConnection=true
           MONGO_OUTBOX_DB_NAME=outbox_db
           MONGO_INITDB_ROOT_USERNAME=testadmin
           MONGO_INITDB_ROOT_PASSWORD=test-only-password-123
@@ -444,10 +487,64 @@ jobs:
 
       - name: Run notification_service's own test suite
         working-directory: services/notification_service
-        continue-on-error: true
         run: .venv/bin/python -m pytest -v
 
-      # ---- speech_to_text_service ----
+      - name: Tear down the test stack
+        if: always()
+        run: docker compose -f docker-compose.test.yml down -v
+
+  speech-to-text-service-tests:
+    name: speech_to_text_service tests (dedicated test stack, non-blocking)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install system deps (ffmpeg/ffprobe for speech_to_text_service)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: Start the dedicated test stack (Postgres/Mongo/Redis)
+        run: |
+          # See the identical comment in document-service-tests above.
+          openssl rand -base64 756 | tr -d '\n' > mongodb/keyfile
+          chmod 600 mongodb/keyfile
+          sync
+          docker run --rm -v "$(pwd)/mongodb/keyfile:/etc/mongodb-keyfile" \
+            mongo:${MONGODB_VERSION:-8} chown 999:999 /etc/mongodb-keyfile
+          docker compose -f docker-compose.test.yml up -d
+
+      - name: Wait for all test-stack services to become reachable
+        run: |
+          for i in $(seq 1 30); do
+            redis_ready=0
+            (echo > /dev/tcp/localhost/6380) >/dev/null 2>&1 && redis_ready=1
+            if [ "$redis_ready" = "1" ]; then
+              echo "Redis reachable."
+              break
+            fi
+            sleep 2
+          done
+          echo "Waiting for mongodb-test-init-container to finish configuring the replica set..."
+          if ! mongo_init_exit_code=$(timeout 120 docker wait mongodb-test-init-container); then
+            echo "mongodb-test-init-container did not exit within 120s:"
+            docker logs mongodb-test-init-container
+            docker logs mongodb-test-container
+            exit 1
+          fi
+          if [ "$mongo_init_exit_code" != "0" ]; then
+            echo "mongodb-test-init-container exited with $mongo_init_exit_code:"
+            docker logs mongodb-test-init-container
+            docker logs mongodb-test-container
+            exit 1
+          fi
+          echo "Mongo replica set ready."
+
       - name: Generate a throwaway .env for speech_to_text_service
         run: |
           cat > services/speech_to_text_service/.env <<'EOF'
@@ -455,7 +552,7 @@ jobs:
           REDIS_STREAM_AI=intilaq:event:whisper
           REDIS_CONSUMER_GROUP_AI=stt-consumer-group
           SERVICE_NAME=intilaq:speech-processor-ci
-          MONGO_URI=mongodb://testadmin:test-only-password-123@localhost:27018/?authSource=admin&replicaSet=rs0&directConnection=true
+          MONGO_URI=mongodb://testadmin:***@localhost:27018/?authSource=admin&replicaSet=rs0&directConnection=true
           MONGO_interview_DB_NAME=interview_db
           MONGO_hr_DB_NAME=hr_db
           MONGO_OUTBOX_DB_NAME=outbox_db
@@ -482,7 +579,6 @@ jobs:
 
       - name: Run speech_to_text_service's own test suite
         working-directory: services/speech_to_text_service
-        continue-on-error: true
         # The `whisper` marker exercises the real openai-whisper/torch
         # model (slow, CPU-heavy) -- none of this service's own tests
         # actually need it (Whisper itself is always mocked at this
@@ -491,14 +587,172 @@ jobs:
         # Infra/whisper/*, just never invoked for real in CI).
         run: .venv/bin/python -m pytest -v -m "not whisper"
 
-      # ---- system E2E: shells into each service's venv just built above ----
+      - name: Tear down the test stack
+        if: always()
+        run: docker compose -f docker-compose.test.yml down -v
+
+  system-e2e-tests:
+    name: System E2E (all 3 services, dedicated test stack, non-blocking)
+    # Builds document_service's own venv (Playwright/Chromium again),
+    # same Ubuntu-version constraint as document-service-tests.
+    runs-on: ubuntu-22.04
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install system deps (ffmpeg/ffprobe for speech_to_text_service, pandoc for document_service)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg pandoc
+
+      - name: Start the dedicated test stack (Postgres/Mongo/Redis)
+        run: |
+          # See the identical comment in document-service-tests above.
+          openssl rand -base64 756 | tr -d '\n' > mongodb/keyfile
+          chmod 600 mongodb/keyfile
+          sync
+          docker run --rm -v "$(pwd)/mongodb/keyfile:/etc/mongodb-keyfile" \
+            mongo:${MONGODB_VERSION:-8} chown 999:999 /etc/mongodb-keyfile
+          docker compose -f docker-compose.test.yml up -d
+
+      - name: Wait for all test-stack services to become reachable
+        run: |
+          for i in $(seq 1 30); do
+            redis_ready=0
+            (echo > /dev/tcp/localhost/6380) >/dev/null 2>&1 && redis_ready=1
+            if [ "$redis_ready" = "1" ]; then
+              echo "Redis reachable."
+              break
+            fi
+            sleep 2
+          done
+          echo "Waiting for mongodb-test-init-container to finish configuring the replica set..."
+          if ! mongo_init_exit_code=$(timeout 120 docker wait mongodb-test-init-container); then
+            echo "mongodb-test-init-container did not exit within 120s:"
+            docker logs mongodb-test-init-container
+            docker logs mongodb-test-container
+            exit 1
+          fi
+          if [ "$mongo_init_exit_code" != "0" ]; then
+            echo "mongodb-test-init-container exited with $mongo_init_exit_code:"
+            docker logs mongodb-test-init-container
+            docker logs mongodb-test-container
+            exit 1
+          fi
+          echo "Mongo replica set ready."
+
+      # tests/system/e2e shells each service's own venv via subprocess
+      # (see tests/system/e2e/conftest.py's run_service_pytest), so this
+      # job has to build all 3 real environments itself, exactly like
+      # a developer running the orchestrator locally would.
+      - name: Generate a throwaway .env for document_service
+        run: |
+          cat > services/document_service/.env <<'EOF'
+          REDIS_URL=redis://localhost:6380
+          REDIS_STREAM_DOCUMENT=intilaq:event:document
+          REDIS_CONSUMER_GROUP_DOCUMENT=intilaq:document:cv
+          SERVICE_NAME=intilaq:document-processor-ci
+          MONGO_URI=mongodb://testadmin:***@localhost:27018/?authSource=admin&replicaSet=rs0&directConnection=true
+          MONGO_DB_NAME=resumes_db
+          MONGO_OUTBOX_DB_NAME=outbox_db
+          MONGO_INITDB_ROOT_USERNAME=testadmin
+          MONGO_INITDB_ROOT_PASSWORD=test-only-password-123
+          SERVICE_VERSION=1.0.0
+          DEPLOYMENT_ENVIRONMENT=ci
+          OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4317
+          OTEL_EXPORTER_OTLP_INSECURE=true
+          OTEL_BSP_MAX_QUEUE_SIZE=2048
+          OTEL_BSP_MAX_EXPORT_BATCH_SIZE=512
+          OTEL_BSP_SCHEDULE_DELAY=5000
+          OTEL_BSP_EXPORT_TIMEOUT=30000
+          EOF
+
+      - name: Set up document_service's venv
+        working-directory: services/document_service
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install --upgrade pip
+          .venv/bin/pip install -r requirements.document.txt -r requirements-dev.txt
+
+      - name: Install Playwright Chromium for document_service
+        working-directory: services/document_service
+        run: .venv/bin/python -m playwright install --with-deps chromium
+
+      - name: Generate a throwaway .env for notification_service
+        run: |
+          cat > services/notification_service/.env <<'EOF'
+          REDIS_URL=redis://localhost:6380
+          REDIS_STREAM_NOTIFICATION=intilaq:event:notification
+          REDIS_CONSUMER_GROUP_NOTIFICATION=notification-consumer-group
+          MONGO_URI=mongodb://testadmin:***@localhost:27018/?authSource=admin&replicaSet=rs0&directConnection=true
+          MONGO_OUTBOX_DB_NAME=outbox_db
+          MONGO_INITDB_ROOT_USERNAME=testadmin
+          MONGO_INITDB_ROOT_PASSWORD=test-only-password-123
+          SMTP_SERVER=localhost
+          SMTP_PORT=587
+          SMTP_USERNAME=ci@example.com
+          SMTP_PASSWORD=throwaway-ci-password
+          EMAIL_FROM=ci@example.com
+          SERVICE_NAME=intilaq:notification-processor-ci
+          SERVICE_VERSION=1.0.0
+          DEPLOYMENT_ENVIRONMENT=ci
+          OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4317
+          OTEL_EXPORTER_OTLP_INSECURE=true
+          OTEL_BSP_MAX_QUEUE_SIZE=2048
+          OTEL_BSP_MAX_EXPORT_BATCH_SIZE=512
+          OTEL_BSP_SCHEDULE_DELAY=5000
+          OTEL_BSP_EXPORT_TIMEOUT=30000
+          EOF
+
+      - name: Set up notification_service's venv
+        working-directory: services/notification_service
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install --upgrade pip
+          .venv/bin/pip install -r requirements.notification.txt -r requirements-dev.txt
+
+      - name: Generate a throwaway .env for speech_to_text_service
+        run: |
+          cat > services/speech_to_text_service/.env <<'EOF'
+          REDIS_URL=redis://localhost:6380
+          REDIS_STREAM_AI=intilaq:event:whisper
+          REDIS_CONSUMER_GROUP_AI=stt-consumer-group
+          SERVICE_NAME=intilaq:speech-processor-ci
+          MONGO_URI=mongodb://testadmin:***@localhost:27018/?authSource=admin&replicaSet=rs0&directConnection=true
+          MONGO_interview_DB_NAME=interview_db
+          MONGO_hr_DB_NAME=hr_db
+          MONGO_OUTBOX_DB_NAME=outbox_db
+          MONGO_INITDB_ROOT_USERNAME=testadmin
+          MONGO_INITDB_ROOT_PASSWORD=test-only-password-123
+          WHISPER_MODEL_PATH=/tmp/whisper-models
+          WHISPER_MODEL_NAME=tiny
+          SERVICE_VERSION=1.0.0
+          DEPLOYMENT_ENVIRONMENT=ci
+          OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4317
+          OTEL_EXPORTER_OTLP_INSECURE=true
+          OTEL_BSP_MAX_QUEUE_SIZE=2048
+          OTEL_BSP_MAX_EXPORT_BATCH_SIZE=512
+          OTEL_BSP_SCHEDULE_DELAY=5000
+          OTEL_BSP_EXPORT_TIMEOUT=30000
+          EOF
+
+      - name: Set up speech_to_text_service's venv
+        working-directory: services/speech_to_text_service
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install --upgrade pip
+          .venv/bin/pip install -r requirements.speech_to_text.txt -r requirements-dev.txt
+
       - name: Install backend's own dependencies (for tests/system/e2e's orchestrator)
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.fastapi.txt -r requirements-dev.txt
 
       - name: Run tests/system/e2e (orchestrates all 3 services' own E2E tests)
-        continue-on-error: true
         run: python -m pytest tests/system/e2e -v
 
       - name: Tear down the test stack
